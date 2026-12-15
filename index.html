@@ -10,11 +10,11 @@
 <link rel="stylesheet" href="exam/exam.css"></head>
 <body>
 <div id="shell">
-<header><h1><img src="logo.svg" alt="">在法兰克福生活的<strong>30</strong>天</h1><nav id="nav"></nav></header>
+<header><h1 data-ga-copy="title"><img src="logo.svg" alt="">在法兰克福生活的<strong>30</strong>天</h1><nav id="nav"></nav></header>
 <main id="stage">
-<div id="street" data-ga-world-surface><div id="land"></div><canvas id="world" width="960" height="540"></canvas><div id="spots"></div></div>
+<div id="street" data-ga-world-surface><div id="land"></div><canvas data-ga-world id="world" width="960" height="540"></canvas><div id="spots"></div></div>
 <div class="hud" id="hud"></div><div id="toast" role="status"></div>
-<section id="dock" aria-live="polite"></section></main>
+<section data-ga-feedback id="dock" aria-live="polite"></section></main>
 </div>
 <dialog id="panel"><div class="top"><h2></h2><button id="close" aria-label="关闭">×</button></div><div id="inside"></div></dialog>
 <script type="module" src="main.js"></script>
