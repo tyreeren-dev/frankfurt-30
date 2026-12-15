@@ -1,3 +1,4 @@
+import {guided,warming,lessonCard,introduction,guidedPanel,coachCash} from './coach.js'
 import {home} from './home.js'
 import {$,esc,icon,button as b,ga,money,bars,modal,close,toast,norm,shuffle} from './ui.js'
 import {world,face} from './world.js'
@@ -60,6 +61,16 @@ function task(){
  if(d.type==='track')return '<div class="row task">'+tracks.map(n=>ga('track-'+n,'Gleis '+n,'light')).join('')+b('tip','听力提示','tiny')+'</div>'
  return d.custom||''
 }
+function renderGuidance(d){
+ const warm=warming(g), card=lessonCard(g,info)
+ if(warm){
+  $('#spots').innerHTML=uiAction('hearSample',icon((g.warm||0)===1?'clock':'train')+' '+esc(card.sign),67,46)
+ }
+ d.innerHTML='<div class="portrait"><canvas width="42" height="42"></canvas><b>'+esc(warm?'Lea':info.name)+'</b></div><div class="story">'+
+  (warm?introduction(g,card,info.r,db.mute):guidedPanel(g,card,info,db.mute,task))+'</div>'
+ face(warm?1:info.who)
+ if(!warm&&info.type==='pay')coachCash(g,info,d)
+}
 function render(){
  const oldFocus=document.activeElement
  const refocus=oldFocus?.matches(':focus-visible')&&oldFocus.closest('#stage,#nav')
@@ -68,6 +79,11 @@ function render(){
  const n=info.length,won=g.done==='won',lost=g.done==='lost',d=$('#dock')
  let headline=won?(info.r?'你坐上了去 '+info.r.city+' 的车！Lea 会在车站入口等你。':info.end):lost?(g.timedOut?'列车开走了，下次留点时间给自己。':'站台不对，列车已经开走了。'):info.title
  const actions=won?b('home','布置新家','light')+b('daily','今日手册','light')+(g.day<30?b('nextDay','第 '+(g.day+1)+' 天 '+icon('next')):b('file','参加模考'))+b('retry','再玩一次','tiny'):lost?b('retry','重新出发')+b('review','复习失误','light'):voice()+(info.go?endButton(info.go):'')
+ d.classList.toggle('guided',guided(g))
+ d.classList.toggle('warmup',warming(g))
+ d.classList.toggle('atWindow',guided(g)&&!warming(g)&&g.step<=3)
+ if(guided(g))renderGuidance(d)
+ else {
  d.innerHTML='<div class="portrait"><canvas width="42" height="42"></canvas><b>'+esc(info.name)+'</b></div><div class="story"><div class="meta"><span>'+icon(won?'ticket':'mail')+(won?'获得纪念章 · '+info.reward:lost?'错过列车':info.tag)+'</span><div class="ticks">'+Array.from({length:n},(_,i)=>'<i class="'+(i<=g.step?'on':'')+'"></i>').join('')+' '+(g.step+1)+'/'+n+'</div></div><h2 data-ga-goal'+(g.step===0&&g.day===1?' data-ga-copy="subtitle"':'')+'>'+headline+'</h2>'+(won?'<p class="hint">本次失误 '+g.errors+' 次 · 使用提示 '+g.assists+' 次 · '+(g.spoken||0)+' 次录音自评</p>':lost?'<p class="err" data-ga-cause>'+(g.timedOut?'原定 '+info.r.time+' 发车。请留意时间，先办完乘车手续。':'你去了 '+g.wrong+' 站台。'+esc(info.zh)+' 这句已放进复习本。')+'</p>':text())+'<div class="actions">'+actions+'</div>'+(!won&&!lost?task():'')+'<div class="err" role="status">'+esc(error)+'</div><div id="aid"></div></div>'
  if(g.step===1&&g.done==='playing')d.querySelector('.meta span').dataset.gaConfirmed='go'
  face(won&&g.day===1?1:info.who);d.scrollTop=0
@@ -76,27 +92,42 @@ function render(){
  $('.voice').append(hint)
  }
  if($('#line')){$('#line').oninput=e=>{g.draft=draft=e.target.value;save()};$('#line').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)act('submit')}}
+ if(g.day===1&&g.done==='playing'){
+  d.querySelector('.ticks').innerHTML=b('easy','带我练','tiny modeSwitch')
+ }
+ }
+ d.scrollTop=0
  if(refocus){
  const selector=oldFocus.dataset.gaAction?'[data-ga-action="'+oldFocus.dataset.gaAction+'"]':oldFocus.dataset.act?'[data-act="'+oldFocus.dataset.act+'"]':null
- const target=(selector&&$(selector))||$('#line')||$('#dock button')
+ const target=(selector&&$(selector))||$('#line')||$('#dock [data-ga-action]')||$('#dock button')
  target?.focus({preventScroll:true})
  }
 }
 function transition(){endMic();stop();draft=g.draft='';script=translation=false;error='';selfUrl='';attempted=false;g.heard=0;token++;render();save()}
 function checkDeadline(){
- if(g.day!==1||g.done!=='playing'||!g.waits)return
+ if(guided(g)||g.day!==1||g.done!=='playing'||!g.waits)return
  const d=station(g)
  if(clockMinutes(d.time)+g.waits*5>=clockMinutes(d.r.time)+d.r.delay){g.done='lost';g.timedOut=true;g.errors++;mistake(d.r.msg,d.msg.zh,'听出城市和时刻。')}
 }
 function advance(){
+ g.linked=0
  const win=g.step+1>=info.length
  if(win){
  g.done='won';g.x=g.day===1?.91:.59;g.y=.765;db.done[g.day]={errors:g.errors,assists:g.assists,seed:g.seed};if(!db.bag.includes(info.reward))db.bag.push(info.reward)
  }else{if(info.price)g.spent=g.day===1?0:info.price;g.step++;g.coins=0;g.x=data().x||.45;g.y=.80}
  checkDeadline();transition()
- if(!win&&info.de&&!db.mute)play(1);else chime()
+ if(!win&&info.de&&!db.mute){
+  if(guided(g)&&g.step===5)hearCard('hearSample',$('#dock [data-act="hearSample"]'))
+  else play(guided(g)?.87:1)
+ }else chime()
 }
 function bad(reason,review=info){
+ if(guided(g)){
+  const e=$('#dock .err')
+  if(e)e.textContent=reason
+  else toast(reason)
+  return
+ }
  g.errors++;error=reason
  if(review.de||review.answer)mistake(review.answer||review.de,review.answer?(g.day===1&&g.step===1?'买一张去 '+info.r.city+' 的票。':g.day===1&&g.step===7?review.zh+' 请告知同事。':review.title):review.zh,review.tip||info.tip,review.answer?0:review.v)
  save();$('.story .err').textContent=error;chime(false);$('#dock').scrollTop=$('#dock').scrollHeight
@@ -104,9 +135,9 @@ function bad(reason,review=info){
 async function play(rate){
  let turn=token
  if(!db.mute){g.heard++;save()
- const ok=await speak(info.de,info.v,rate,$('#dock .sound'))
+ const ok=await speak(info.de,info.v,rate,$('#dock [data-act=play]'))
  if(turn!==token)return
- if(ok){let e=$('#dock .sound');if(e)e.innerHTML=icon('play')+bars+'重听'}
+ if(ok){let e=$('#dock [data-act=play]');if(e&&!guided(g))e.innerHTML=icon('play')+bars+'重听'}
  else if(!db.mute&&!$('#panel').open&&!document.querySelector('.playing')&&!script&&!selfUrl){toast('声音未能播放时可点「原文」查看字幕。')}
  }}
 function tooltip(sample=false){
@@ -114,9 +145,74 @@ function tooltip(sample=false){
  $('#aid').innerHTML='<div class="script">'+(sample?esc(info.answer)+' '+(db.mute?'':b('example',icon('sound')+'听示范','tiny')):'')+'<small>'+esc(info.tip)+'</small></div>'
  $('#dock').scrollTop=$('#dock').scrollHeight
 }
+function redrawPractice(){
+ token++;stop();endMic();selfUrl='';attempted=false;error='';script=translation=false
+ render();save()
+}
+function hearCard(id,el){
+ const c=lessonCard(g,info)
+ const text=id==='hearSample'?c.sample:c.pieces?.[Number(id.split('-')[1])]?.[0]
+ if(!text)return
+ if(db.mute)return toast(text)
+ const before=++token
+ speak(text,0,(g.warm===3&&warming(g))?.85:.9,el).then(ok=>{
+  if(!ok&&before===token&&el?.isConnected&&!$('#panel').open&&!document.querySelector('.playing'))toast('可以跟着屏幕上的德语练习。')
+ })
+}
+function practiceMic(el){
+ recorder(el,url=>{
+  selfUrl=url;attempted=false
+  $('#self').innerHTML='<div class="coachTools">'+b('mine',icon('play')+'回听自己','light')+b('hearSample','再听示范','tiny')+'</div>'
+  $('#dock').scrollTop=$('#dock').scrollHeight
+ },toast)
+}
+function practiceStep(id){
+ if(id==='wait'){toast('跟练时不用赶时间。');return true}
+ if(warming(g)){
+  if(id==='go'){
+   g.warm=(g.warm||0)+1
+   if(g.warm===4&&!g.step)advance()
+   else{
+    redrawPractice()
+    if(!db.mute&&g.warm<3)hearCard('hearSample',$('#dock [data-act="hearSample"]'))
+   }
+  }
+  return true
+ }
+ const c=lessonCard(g,info)
+ if(id.startsWith('link-')&&c.pieces){
+  const n=Number(id.slice(5))
+  if(n===(g.linked||0)){
+   g.linked=n+1
+   const words=$('#dock .examples')
+   const ready=g.linked===c.pieces.length
+   words.children[n].className='chunk used'
+   if(ready){
+    $('#dock .coachTools').insertAdjacentHTML('beforeend',ga('submit',c.next+icon('next')))
+    $('#dock .sentence').innerHTML='<b lang="de">'+esc(c.sample)+'</b>　'+esc(c.gloss)
+   }else words.children[n+1].className='chunk lit'
+   $('#dock .err').textContent=''
+   if(words.children[n].matches(':focus-visible'))(words.children[n+1]||$('#dock [data-ga-action=submit]')).focus()
+   save()
+  }else if(n>(g.linked||0))bad('先点亮起的词块。')
+  if(!db.mute)hearCard('hear-'+n,$('#dock [data-ga-action="link-'+n+'"]'))
+  return true
+ }
+ if(id==='submit'&&c.pieces){
+  if(g.linked===c.pieces.length)advance()
+  else bad('按顺序点亮这句话。')
+  return true
+ }
+ if(info.type==='track'&&id.startsWith('track-')&&id!=='track-'+info.track){
+  bad('还有时间。sondern 后面是新站台，去 Gleis '+info.track+'。')
+  return true
+ }
+ return false
+}
 function act(id){
  if(g.done!=='playing')return
  g.turn++
+ if(guided(g)&&practiceStep(id))return
  if(id==='wait'){
  if(info.r){g.waits=(g.waits||0)+1;checkDeadline();render();if(!g.timedOut)toast('等了 5 分钟 · '+currentTime())}
  save();return}
@@ -136,10 +232,10 @@ function act(id){
  if(k==='coin'&&[500,200,100,50,20,10].includes(n)){g.coins+=n;if(g.coins>2000)g.coins-=n}
  else if(id==='clear')g.coins=0
  else if(id==='pay')return g.coins===info.price?advance():bad((g.coins>info.price?'给多了。':'还差一点。')+info.tip)
- error='';save();$('[data-ga-action=pay]').textContent='付 '+money(g.coins);$('.story .err').textContent='';return
+ error='';save();$('[data-ga-action=pay]').textContent='付 '+money(g.coins);$('.story .err').textContent='';if(guided(g))coachCash(g,info,$('#dock'));return
  }
  if(k==='train'&&info.trains?.[n]){
- if(info.trains[n].ok)advance();else bad('这趟车的城市或出发时刻对不上。请重听留言。',info.review);return}
+ if(info.trains[n].ok)advance();else bad(guided(g)?'再找找 '+info.r.time+' 开往 '+info.r.city+' 的那一行。':'这趟车的城市或出发时刻对不上。请重听留言。',info.review);return}
  if(k==='track'&&info.type==='track'&&tracks.includes(n)){
  if(n===info.track)advance();else{g.wrong=n;g.x=.19+tracks.indexOf(n)*.31;g.done='lost';bad(info.tip);transition()}return
  }
@@ -153,11 +249,24 @@ function msg(){
  $('[data-act=readMsg]').onclick=read
 }
 function pocket(){
- modal('通勤包',b('home','我的家 · 布置与收藏')+'<h3>'+currentTime()+' · 今天的零用钱 · '+$('.cash').lastChild.textContent+'</h3>'+(g.day===1&&g.step>=4?'<div class="ticket">FRANKFURT HBF → '+info.r.city.toUpperCase()+'<br>Einzelfahrt · '+money(info.r.price)+'</div>':'')+(g.day===1?b('msg','Lea 的语音消息','light'):'')+'<h3>纪念章 · '+db.bag.length+' / 30</h3>'+(db.bag.map(w=>'<div class="ticket">'+esc(w)+'</div>').join('')||'完成今天的任务，收下第一枚纪念章。')+'<p class="hint">点地面或用左右方向键行走，点场景中的标记互动。黄色箭头标着你。游戏内的价格和时刻为虚构。</p>'+(g.day===1&&g.done==='playing'?b('wait5','在长椅等 5 分钟（可能误车）','tiny'):'')+b('restart','重玩今天','light'))
+ modal('通勤包',b('home','我的家 · 布置与收藏')+'<h3>'+currentTime()+' · 今天的零用钱 · '+$('.cash').lastChild.textContent+'</h3>'+(g.day===1&&g.step>=4?'<div class="ticket">FRANKFURT HBF → '+info.r.city.toUpperCase()+'<br>Einzelfahrt · '+money(info.r.price)+'</div>':'')+(g.day===1?b('msg','Lea 的语音消息','light'):'')+'<h3>纪念章 · '+db.bag.length+' / 30</h3>'+(db.bag.map(w=>'<div class="ticket">'+esc(w)+'</div>').join('')||'完成今天的任务，收下第一枚纪念章。')+'<p class="hint">点地面或用左右方向键行走，点场景中的标记互动。黄色箭头标着你。游戏内的价格和时刻为虚构。</p>'+(g.day===1&&g.done==='playing'&&!guided(g)?b('wait5','在长椅等 5 分钟（可能误车）','tiny'):'')+b('restart','重玩今天','light'))
 }
 function interact(id,el){
+ if(id==='hard'||id==='easy'){
+  g.coach=id==='easy'
+  if(g.step)g.warm=4
+  redrawPractice()
+  return
+ }
+ if(guided(g)){
+  if(id==='warmAgain'||id==='warmBack'){g.warm=id==='warmAgain'?0:Math.max(0,g.warm-1);redrawPractice();return}
+  if(id==='hearSample'||id.startsWith('hear-'))return hearCard(id,el)
+  if(id==='practiceMic')return practiceMic(el)
+  if(id==='tip'||(id==='service'&&g.step===6)){toast(info.tip);return}
+  if(id==='counter'&&g.step<=3){if(!db.mute&&info.de)play(.87);else toast(info.zh);return}
+ }
  if(id==='instructions')return instructions()
- if(id==='play'||id==='slow')return play(id==='play'?1:.75)
+ if(id==='play'||id==='slow')return play(id==='play'?(guided(g)?.87:1):.75)
  if(id==='sound'){token++;db.mute=!db.mute;silence(db.mute);endMic();save();render();toast(db.mute?'静音学习 · 德语字幕已打开':'声音已开启');return}
  if(id==='script'||id==='zh'){endMic();selfUrl='';if(id==='script'){script=!script;if(!script)translation=false}else translation=!translation;g.assists++;render();save();return}
  if(id==='tiles'){
@@ -219,12 +328,14 @@ window.__GA__={
  legalActions:()=>g.done==='playing'?[...Array.from(document.querySelectorAll('#dock [data-ga-action]'),el=>({id:el.dataset.gaAction,label:el.textContent})),{id:'wait',idle:true,input:{kind:'key',key:'Space'}}]:[],
  step(a){act(typeof a==='string'?a:a.id)},progress:()=>{
  if(g.done==='won')return 1
+ if(warming(g)&&g.step===0)return (g.warm||0)/4/info.length
+ if(guided(g)&&info.answer)return (g.step+.9*(g.linked||0)/lessonCard(g,info).pieces.length)/info.length
  let partial=0
  if(info.answer){const a=norm(info.answer),s=norm(draft);partial=s&&a.startsWith(s)?.9*s.length/a.length:0}
  if(info.price)partial=g.coins<=info.price?.9*g.coins/info.price:0
  return Math.max(0,(g.step+partial)/info.length)
  },
  snapshot:()=>structuredClone({g,draft}),restore(s){g=db.game=structuredClone(s.g);draft=s.draft;render()},
- actionTags(a){const id=typeof a==='string'?a:a.id;return g.day===1&&g.step===5&&id.startsWith('track-')?['K2:'+(+id.split('-')[1]===info.track?'follow':'violate')]:id==='submit'&&g.step===1&&g.day===1?['K1:'+(info.accept(norm(draft))?'follow':'violate')]:[]},phase:()=>'d'+g.day+'s'+g.step
+ actionTags(a){const id=typeof a==='string'?a:a.id;return g.day===1&&g.step===5&&id.startsWith('track-')?['K2:'+(+id.split('-')[1]===info.track?'follow':'violate')]:id==='submit'&&g.step===1&&g.day===1?['K1:'+((guided(g)?g.linked===3:info.accept(norm(draft)))?'follow':'violate')]:[]},phase:()=>warming(g)?'warm'+(g.warm||0):'d'+g.day+'s'+g.step
 }
 window.__GA_READY__=true
