@@ -1,0 +1,159 @@
+import {$,esc,icon,button as b,ga,money,bars,modal,close,toast,norm,shuffle} from './ui.js'
+import {world,face} from './world.js'
+import {speak,stop,chime,silence,recorder,endMic} from './sound.js'
+import {db,save,start,settings,mistake} from './store.js'
+import {station} from './journey.js'
+import {tracks,route} from './station.js'
+import {library,review} from './study.js'
+import {calendar,lesson,exam,extra} from './course.js'
+window.__GA_READY__=false
+let g=db.game,info,script=false,translation=false,error='',draft='',selfUrl='',attempted=false,explore=false,token=0
+const pad=n=>String(n).padStart(2,'0')
+const data=()=>g.day===1?station(g):lesson(g)
+const navItems=[['day','行程'],['book','手册'],['review','复习'],['file','模考'],['sound','声音'],['save','存档']]
+const micLabel=icon('mic')+'录音'
+const view=()=>script||db.mute
+const uiAction=(action,label,x,y,active=false)=>'<button data-act="'+action+'" style="left:'+x+'%;top:'+y+'%" class="'+(active?'active':'')+'">'+label+'</button>'
+function chrome(){
+ $('#nav').innerHTML=navItems.map(([k,label])=>'<button title="'+(k==='sound'?(db.mute?'取消静音':'静音'):label)+'" aria-label="'+(k==='sound'?(db.mute?'取消静音':'静音'):label)+'" data-act="'+k+'">'+icon(k==='sound'&&db.mute?'mute':k)+(k==='sound'?'':'<span>'+label+'</span>')+'</button>').join('')
+ $('#hud').innerHTML='<div class="tag"><b>TAG '+pad(g.day)+'</b><i></i><div>'+info.location+'<small>'+info.place+'</small></div></div><button class="cash" data-act="bag" aria-label="打开背包"><span class="clock">'+icon('sun')+info.time+'</span><i></i>'+icon('bag')+money(2000-(g.day===1&&g.step>=4?info.r.price:0)-(g.coffee?230:0)-(g.spent||0))+'</button>'
+ $('#spots').innerHTML=g.done!=='playing'?'':g.day===1?(g.step===5?tracks.map((n,i)=>uiAction('track-'+n,'Gleis '+n,19+i*31,45)).join(''):uiAction('counter',icon('ticket')+' 售票窗',15,45,g.step===0)+uiAction('service',icon('info')+' 问讯',72,50,g.step===6)+uiAction('train',icon('train')+' 上车',91,43,g.step===8)):(info.spots||'')
+}
+function voice(){
+ if(!info.de)return ''
+ return '<div class="voice">'+(!db.mute?b('play',icon('play')+bars+(g.heard?'重听':'播放'),'sound')+b('slow','0.75×','tiny')+b('script',icon('cc')+(script?'收起':'原文'),'tiny'):'')+b('zh',translation?'收起中文':'中文','tiny')+'</div>'
+}
+function text(){
+ return view()||translation?'<div class="script"><span lang="de">'+esc(info.de)+'</span>'+(translation?'<small>'+esc(info.zh)+'</small>':'')+'</div>':''
+}
+const endButton=label=>ga('go',label+icon('next'))
+function task(){
+ const d=info
+ if(d.answer){
+ let parts=shuffle(d.parts||d.answer.replace(/[,.!?]/g,'').split(' '),g.seed+g.step)
+ return '<div class="build"><input id="line" lang="de" autocomplete="off" spellcheck="false" maxlength="160" placeholder="输入德语，或点下方词块" value="'+esc(draft)+'">'+b('undo','撤回','tiny')+ga('submit','说完了'+icon('next'))+'</div><div class="task">'+parts.map((p,i)=>ga('part-'+i,esc(p),'chip')).join('')+'</div><div class="row">'+(db.mute?'':b('mic',micLabel,'tiny'))+b('sample','看示范','tiny')+b('tip','提示','tiny')+(g.day===1&&g.step===1?b('msg','重听 Lea','tiny'):'')+'</div><div id="self"></div>'
+ }
+ if(d.type==='pay')return '<div class="coins">'+[500,200,100,50,20,10].map(n=>ga('coin-'+n,n>=100?n/100+' €':n+' ct',n===500?'bill':'')).join('')+ga('clear','收回','tiny')+ga('pay','付 '+money(g.coins))+'</div>'
+ if(d.type==='board')return '<div class="depart">'+d.trains.map((a,i)=>ga('train-'+i,'<span>'+a.time+'</span> '+a.city+' · Gl. '+a.track,'')).join('')+'</div>'+b('msg','重听 Lea','tiny')
+ if(d.type==='track')return '<div class="row task">'+tracks.map(n=>ga('track-'+n,'Gleis '+n,'light')).join('')+b('tip','听力提示','tiny')+'</div>'
+ return d.custom||''
+}
+function render(){
+ info=data();g.scene=info.scene;g.person=info.person
+ chrome()
+ const n=info.length,won=g.done==='won',lost=g.done==='lost',d=$('#dock')
+ let headline=won?'抵达 '+(info.r?.city||info.place)+'！'+(info.end||'Lea 正在出口朝你挥手。'):lost?'站台不对，列车已经开走了。':info.title
+ const actions=won?b('daily','今日手册','light')+(g.day<1?b('nextDay','第 '+(g.day+1)+' 天 '+icon('next')):b('review','复习失误','light'))+b('retry','再玩一次','tiny'):lost?b('retry','重新出发')+b('review','复习失误','light'):voice()+(info.go?endButton(info.go):'')
+ d.innerHTML='<div class="portrait"><canvas width="42" height="42"></canvas><b>'+esc(info.name)+'</b></div><div class="story"><div class="meta"><span>'+icon(won?'ticket':'mail')+(won?'获得纪念章 · '+info.reward:lost?'错过列车':info.tag)+'</span><div class="ticks">'+Array.from({length:n},(_,i)=>'<i class="'+(i<=g.step?'on':'')+'"></i>').join('')+' '+(g.step+1)+'/'+n+'</div></div><h2>'+headline+'</h2>'+(won?'<p class="hint">本次失误 '+g.errors+' 次 · 使用提示 '+g.assists+' 次 · '+(g.spoken||0)+' 次录音自评</p>':lost?'<p class="err" data-ga-cause>你去了 '+g.wrong+' 站台。'+esc(info.zh)+' 这句已放进复习本。</p>':text())+'<div class="actions">'+actions+'</div>'+(!won&&!lost?task():'')+'<div class="err" role="status">'+esc(error)+'</div><div id="aid"></div></div>'
+ face(won?1:info.who);d.scrollTop=0
+ if($('#line')){$('#line').oninput=e=>draft=e.target.value;$('#line').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)act('submit')}}
+}
+function transition(){endMic();stop();draft='';script=translation=false;error='';selfUrl='';attempted=false;g.heard=0;token++;render();save()}
+function advance(){
+ const win=g.step+1>=info.length
+ if(win){
+ g.done='won';g.x=.91;g.y=.727;db.done[g.day]={errors:g.errors,assists:g.assists,seed:g.seed};if(!db.bag.includes(info.reward))db.bag.push(info.reward)
+ }else{if(info.price)g.spent=g.day===1?0:info.price;g.step++;g.coins=0;g.x=data().x||.45;g.y=.80}
+ transition()
+ if(!win&&info.de&&!db.mute)play(1);else chime()
+}
+function bad(reason,review=info){
+ g.errors++;error=reason
+ if(review.de||review.answer)mistake(review.answer||review.de,review.answer?review.title:review.zh,review.tip||info.tip,review.answer?0:review.v)
+ save();$('.story .err').textContent=error;chime(false);$('#dock').scrollTop=$('#dock').scrollHeight
+}
+async function play(rate){
+ let turn=token
+ if(!db.mute){g.heard++;save()
+ const ok=await speak(info.de,info.v,rate,$('#dock .sound'))
+ if(turn!==token)return
+ if(ok){let e=$('#dock .sound');if(e)e.innerHTML=icon('play')+bars+'重听'}
+ else if(!$('#panel').open&&!document.querySelector('.playing')&&!script&&!selfUrl){toast('声音未能播放时可点「原文」查看字幕。')}
+ }}
+function tooltip(sample=false){
+ g.assists++;save()
+ $('#aid').innerHTML='<div class="script">'+(sample?esc(info.answer)+' '+(db.mute?'':b('example',icon('sound')+'听示范','tiny')):'')+'<small>'+esc(info.tip)+'</small></div>'
+ $('#dock').scrollTop=$('#dock').scrollHeight
+}
+function act(id){
+ if(g.done!=='playing')return
+ g.turn++
+ if(id==='wait'){save();return}
+ if(id==='go'&&info.go){advance();return}
+ let [k,x]=id.split('-'),n=+x
+ if(k==='part'&&info.answer){
+ const p=shuffle(info.parts||info.answer.replace(/[,.!?]/g,'').split(' '),g.seed+g.step)[n];if(!p)return
+ draft=(draft+' '+p).trim().slice(0,160);$('#line').value=draft;$('#line').scrollLeft=$('#line').scrollWidth;return
+ }
+ if(id==='submit'&&info.answer){
+ if(!draft.trim())return toast('先组一句德语，或录音后回听自评。')
+ if(info.accept?info.accept(norm(draft)):norm(draft)===norm(info.answer))advance()
+ else bad(info.tip)
+ return
+ }
+ if(info.type==='pay'){
+ if(k==='coin'&&[500,200,100,50,20,10].includes(n)){g.coins+=n;if(g.coins>2000)g.coins-=n}
+ else if(id==='clear')g.coins=0
+ else if(id==='pay')return g.coins===info.price?advance():bad((g.coins>info.price?'给多了。':'还差一点。')+info.tip)
+ error='';save();$('[data-ga-action=pay]').textContent='付 '+money(g.coins);$('.story .err').textContent='';return
+ }
+ if(k==='train'&&info.trains?.[n]){
+ if(info.trains[n].ok)advance();else bad('这趟车的城市或出发时刻对不上。请重听留言。',info.review);return}
+ if(k==='track'&&info.type==='track'&&tracks.includes(n)){
+ if(n===info.track)advance();else{g.wrong=n;g.x=.19+tracks.indexOf(n)*.31;g.done='lost';bad(info.tip);transition()}return
+ }
+ if(info.respond){let r=info.respond(id,g);if(r===true)advance();else if(typeof r==='string')bad(r);else{render();save()}}
+}
+function startDay(day,seed){stop();close();g=db.game=start(day,seed);transition();window.scrollTo(0,0)}
+function msg(){
+ const m=info.msg;modal('Lea · 08:00','<div class="row">'+(db.mute?'':b('listenMsg',icon('play')+'重听留言','sound'))+b('readMsg','查看原文','light')+'</div><div id="mp"></div>',stop)
+ const read=()=>$('#mp').innerHTML='<div class="script">'+esc(m.de)+'<small>'+esc(m.zh)+'</small></div>'
+ if(!db.mute){$('[data-act=listenMsg]').onclick=()=>speak(m.de,0,1,$('[data-act=listenMsg]'));$('[data-act=listenMsg]').click()}else read()
+ $('[data-act=readMsg]').onclick=read
+}
+function pocket(){
+ modal('通勤包', '<h3>今天的零用钱 · '+$('.cash').lastChild.textContent+'</h3>'+(g.day===1&&g.step>=4?'<div class="ticket">FRANKFURT HBF → '+info.r.city.toUpperCase()+'<br>Einzelfahrt · '+money(info.r.price)+'</div>':'')+(g.day===1?b('msg','Lea 的语音消息','light'):'')+'<h3>纪念章 · '+db.bag.length+' / 30</h3>'+(db.bag.map(w=>'<div class="ticket">'+esc(w)+'</div>').join('')||'完成今天的任务，收下第一枚纪念章。')+'<p class="hint">点地面或用左右方向键行走，点场景中的标记互动。黄色箭头标着你。游戏内的价格和时刻为虚构。</p>'+b('restart','重玩今天','light'))
+}
+function interact(id,el){
+ if(id==='play'||id==='slow')return play(id==='play'?1:.75)
+ if(id==='sound'){db.mute=!db.mute;silence(db.mute);endMic();save();render();toast(db.mute?'静音学习 · 德语字幕已打开':'声音已开启');return}
+ if(id==='script'||id==='zh'){if(id==='script'){script=!script;if(!script)translation=false}else translation=!translation;g.assists++;render();save();return}
+ if(id==='undo'){$('#line').value=draft=draft.trim().split(' ').slice(0,-1).join(' ');return}
+ if(id==='sample'||id==='tip')return tooltip(id==='sample')
+ if(id==='example')return speak(info.answer,0,.9,el)
+ if(id==='mic'){
+ recorder(el,url=>{selfUrl=url;$('#self').innerHTML='<div class="card"><b>'+esc(info.answer)+'</b><p class="hint">回听自己的表达。对照示范，确认关键内容和语序。仅本地自评，不做自动识别。</p><div class="row">'+b('mine','回听','light')+b('example','听示范','light')+b('selfPass','我说对了')+b('again','再练','tiny')+'</div></div>';$('#dock').scrollTop=$('#dock').scrollHeight},toast);return}
+ if(id==='mine'){attempted=true;return speak(selfUrl,0,1,el)}
+ if(id==='selfPass'&&selfUrl){if(!attempted)return toast('请先回听录音再自评。');g.spoken=(g.spoken||0)+1;advance();return}
+ if(id==='again'){attempted=false;endMic();$('#self').innerHTML='';bad('已加入复习。试试说慢一些，再录一遍。');return}
+ if(['day','book','daily','review','save','file','bag','msg','service'].includes(id)){token++;stop();endMic()}
+ if(id==='save')return settings()
+ if(id==='day')return calendar(startDay)
+ if(id==='book'||id==='daily')return library(g.day)
+ if(id==='review')return review()
+ if(id==='file')return exam()
+ if(id==='bag')return pocket()
+ if(id==='nextDay'&&g.done==='won')return startDay(g.day+1)
+ if(id==='retry')return startDay(g.day)
+ if(id==='restart'){modal('重新开始今天','会更换当天的任务数据。已收集的纪念章和复习记录保留。<div class="task">'+b('retry','开始新一轮')+'</div>');return}
+ if(id==='msg')return msg()
+ if(id==='counter'){if(g.step===0)return act('go');if(g.step<=3)return play(1);return pocket()}
+ if(id==='train'){if(g.step===8)return act('go');g.x=.88;toast(g.step<4?'还没买票，先去左边的售票窗。':'先确认行程，再来上车。');return}
+ if(id.startsWith('track-'))return act(id)
+ if(id==='service'){g.x=.61;modal('问讯处 · 信息没听清时','<p>问讯员朝你点点头。选择一句请求，再听一遍当前语音。</p>'+['Wie bitte?','Können Sie das bitte wiederholen?','Können Sie bitte langsamer sprechen?','Auf welchem Gleis fährt der Zug ab?'].map((t,i)=>'<div class="card">'+b('ask'+i,icon('sound')+t,'tiny')+'<br>'+['请再说一遍？','请您重复一下好吗？','您能慢一点说吗？','这班车从哪个站台发车？'][i]+'</div>').join(''));return}
+ if(id.startsWith('ask')){let t=el.textContent;close();if(!db.mute)speak(t).then(()=>{if(id!=='ask3')play(id==='ask2'?.75:1);else if(g.step>=5)speak(info.r.change)});if(db.mute||id==='ask3'&&g.step<5)toast(id==='ask3'?'先按流程核对车次，留意临时广播。':'已显示德语字幕。');return}
+ extra(id,el,g,info,advance,render)
+}
+document.addEventListener('click',e=>{let el=e.target.closest('button');if(!el)return;let a=el.dataset.gaAction,id=el.dataset.act;if(a)act(a);else if(id)interact(id,el)})
+window.addEventListener('pagehide',()=>{stop();endMic();save()})
+window.addEventListener('keydown',e=>{if(e.code==='Space'&&document.activeElement===document.body&&!$('#panel').open){e.preventDefault();act('wait')}})
+silence(db.mute);render()
+world(()=>g,(x,y)=>{g.x=Math.max(innerWidth<=700?.225:.07,Math.min(innerWidth<=700?.785:.935,x));g.y=Math.max(.745,Math.min(.845,y))})
+window.__GA__={
+ version:1,reset(seed){g=db.game=start(1,seed>>>0);close();transition()},state:()=>({...g,draft}),status:()=>g.done,
+ legalActions:()=>g.done==='playing'?[...Array.from(document.querySelectorAll('#dock [data-ga-action]'),el=>({id:el.dataset.gaAction,label:el.textContent})),{id:'wait',idle:true,input:{kind:'key',key:'Space'}}]:[],
+ step(a){act(typeof a==='string'?a:a.id)},progress:()=>g.done==='won'?1:g.step/info.length,
+ snapshot:()=>structuredClone({g,draft}),restore(s){g=db.game=structuredClone(s.g);draft=s.draft;render()},
+ actionTags(a){const id=typeof a==='string'?a:a.id;return g.day===1&&g.step===5&&id.startsWith('track-')?['K2:'+(+id.split('-')[1]===info.track?'follow':'violate')]:id==='submit'&&g.step===1&&g.day===1?['K1:'+(info.accept(norm(draft))?'follow':'violate')]:[]},phase:()=>'d'+g.day+'s'+g.step
+}
+window.__GA_READY__=true
