@@ -7,7 +7,7 @@ import {tracks,route} from './station.js'
 import {library,review} from './study.js'
 import {calendar,lesson,exam,extra} from './course.js'
 window.__GA_READY__=false
-let g=db.game,info,script=false,translation=false,error='',draft='',selfUrl='',attempted=false,explore=false,token=0
+let g=db.game,info,script=false,translation=false,error='',draft=g.draft||'',selfUrl='',attempted=false,explore=false,token=0
 const pad=n=>String(n).padStart(2,'0')
 const data=()=>g.day===1?station(g):lesson(g)
 const navItems=[['day','行程'],['book','手册'],['review','复习'],['file','模考'],['sound','声音'],['save','存档']]
@@ -42,24 +42,24 @@ function render(){
  info=data();g.scene=info.scene;g.person=info.person
  chrome()
  const n=info.length,won=g.done==='won',lost=g.done==='lost',d=$('#dock')
- let headline=won?'抵达 '+(info.r?.city||info.place)+'！'+(info.end||'Lea 正在出口朝你挥手。'):lost?'站台不对，列车已经开走了。':info.title
- const actions=won?b('daily','今日手册','light')+(g.day<1?b('nextDay','第 '+(g.day+1)+' 天 '+icon('next')):b('review','复习失误','light'))+b('retry','再玩一次','tiny'):lost?b('retry','重新出发')+b('review','复习失误','light'):voice()+(info.go?endButton(info.go):'')
+ let headline=won?'抵达 '+(info.r?.city||info.place)+'！'+(info.end||'Lea 正在入口朝你挥手。'):lost?'站台不对，列车已经开走了。':info.title
+ const actions=won?b('daily','今日手册','light')+(g.day<30?b('nextDay','第 '+(g.day+1)+' 天 '+icon('next')):b('file','参加模考'))+b('retry','再玩一次','tiny'):lost?b('retry','重新出发')+b('review','复习失误','light'):voice()+(info.go?endButton(info.go):'')
  d.innerHTML='<div class="portrait"><canvas width="42" height="42"></canvas><b>'+esc(info.name)+'</b></div><div class="story"><div class="meta"><span>'+icon(won?'ticket':'mail')+(won?'获得纪念章 · '+info.reward:lost?'错过列车':info.tag)+'</span><div class="ticks">'+Array.from({length:n},(_,i)=>'<i class="'+(i<=g.step?'on':'')+'"></i>').join('')+' '+(g.step+1)+'/'+n+'</div></div><h2>'+headline+'</h2>'+(won?'<p class="hint">本次失误 '+g.errors+' 次 · 使用提示 '+g.assists+' 次 · '+(g.spoken||0)+' 次录音自评</p>':lost?'<p class="err" data-ga-cause>你去了 '+g.wrong+' 站台。'+esc(info.zh)+' 这句已放进复习本。</p>':text())+'<div class="actions">'+actions+'</div>'+(!won&&!lost?task():'')+'<div class="err" role="status">'+esc(error)+'</div><div id="aid"></div></div>'
- face(won?1:info.who);d.scrollTop=0
- if($('#line')){$('#line').oninput=e=>draft=e.target.value;$('#line').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)act('submit')}}
+ face(won&&g.day===1?1:info.who);d.scrollTop=0
+ if($('#line')){$('#line').oninput=e=>{g.draft=draft=e.target.value;save()};$('#line').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)act('submit')}}
 }
-function transition(){endMic();stop();draft='';script=translation=false;error='';selfUrl='';attempted=false;g.heard=0;token++;render();save()}
+function transition(){endMic();stop();draft=g.draft='';script=translation=false;error='';selfUrl='';attempted=false;g.heard=0;token++;render();save()}
 function advance(){
  const win=g.step+1>=info.length
  if(win){
- g.done='won';g.x=.91;g.y=.727;db.done[g.day]={errors:g.errors,assists:g.assists,seed:g.seed};if(!db.bag.includes(info.reward))db.bag.push(info.reward)
+ g.done='won';g.x=g.day===1?.91:.59;g.y=.765;db.done[g.day]={errors:g.errors,assists:g.assists,seed:g.seed};if(!db.bag.includes(info.reward))db.bag.push(info.reward)
  }else{if(info.price)g.spent=g.day===1?0:info.price;g.step++;g.coins=0;g.x=data().x||.45;g.y=.80}
  transition()
  if(!win&&info.de&&!db.mute)play(1);else chime()
 }
 function bad(reason,review=info){
  g.errors++;error=reason
- if(review.de||review.answer)mistake(review.answer||review.de,review.answer?review.title:review.zh,review.tip||info.tip,review.answer?0:review.v)
+ if(review.de||review.answer)mistake(review.answer||review.de,review.answer?(g.day===1&&g.step===1?'买一张去 '+info.r.city+' 的票。':g.day===1&&g.step===7?review.zh+' 请告知同事。':review.title):review.zh,review.tip||info.tip,review.answer?0:review.v)
  save();$('.story .err').textContent=error;chime(false);$('#dock').scrollTop=$('#dock').scrollHeight
 }
 async function play(rate){
@@ -68,7 +68,7 @@ async function play(rate){
  const ok=await speak(info.de,info.v,rate,$('#dock .sound'))
  if(turn!==token)return
  if(ok){let e=$('#dock .sound');if(e)e.innerHTML=icon('play')+bars+'重听'}
- else if(!$('#panel').open&&!document.querySelector('.playing')&&!script&&!selfUrl){toast('声音未能播放时可点「原文」查看字幕。')}
+ else if(!db.mute&&!$('#panel').open&&!document.querySelector('.playing')&&!script&&!selfUrl){toast('声音未能播放时可点「原文」查看字幕。')}
  }}
 function tooltip(sample=false){
  g.assists++;save()
@@ -83,12 +83,12 @@ function act(id){
  let [k,x]=id.split('-'),n=+x
  if(k==='part'&&info.answer){
  const p=shuffle(info.parts||info.answer.replace(/[,.!?]/g,'').split(' '),g.seed+g.step)[n];if(!p)return
- draft=(draft+' '+p).trim().slice(0,160);$('#line').value=draft;$('#line').scrollLeft=$('#line').scrollWidth;return
+ draft=(draft+' '+p).trim().slice(0,160);g.draft=draft;save();$('#line').value=draft;$('#line').scrollLeft=$('#line').scrollWidth;return
  }
  if(id==='submit'&&info.answer){
  if(!draft.trim())return toast('先组一句德语，或录音后回听自评。')
  if(info.accept?info.accept(norm(draft)):norm(draft)===norm(info.answer))advance()
- else bad(info.tip)
+ else bad(info.tip+'　若你的说法不同，可点「看示范」对照，再用词块或录音自评。')
  return
  }
  if(info.type==='pay'){
@@ -102,9 +102,9 @@ function act(id){
  if(k==='track'&&info.type==='track'&&tracks.includes(n)){
  if(n===info.track)advance();else{g.wrong=n;g.x=.19+tracks.indexOf(n)*.31;g.done='lost';bad(info.tip);transition()}return
  }
- if(info.respond){let r=info.respond(id,g);if(r===true)advance();else if(typeof r==='string')bad(r);else{render();save()}}
+ if(info.respond){error='';let r=info.respond(id,g);if(r===true)advance();else if(typeof r==='string')bad(r);else{let pos=$('#dock').scrollTop;render();$('#dock').scrollTop=pos;save()}}
 }
-function startDay(day,seed){stop();close();g=db.game=start(day,seed);transition();window.scrollTo(0,0)}
+function startDay(day,seed,resume=false){stop();close();db.runs??={};if(day!==g.day)db.runs[g.day]=g;g=db.game=(resume&&db.runs[day])||start(day,seed);delete db.runs[day];let restored=g.draft||'';transition();if(restored){draft=g.draft=restored;render();save()}window.scrollTo(0,0)}
 function msg(){
  const m=info.msg;modal('Lea · 08:00','<div class="row">'+(db.mute?'':b('listenMsg',icon('play')+'重听留言','sound'))+b('readMsg','查看原文','light')+'</div><div id="mp"></div>',stop)
  const read=()=>$('#mp').innerHTML='<div class="script">'+esc(m.de)+'<small>'+esc(m.zh)+'</small></div>'
@@ -118,11 +118,23 @@ function interact(id,el){
  if(id==='play'||id==='slow')return play(id==='play'?1:.75)
  if(id==='sound'){db.mute=!db.mute;silence(db.mute);endMic();save();render();toast(db.mute?'静音学习 · 德语字幕已打开':'声音已开启');return}
  if(id==='script'||id==='zh'){if(id==='script'){script=!script;if(!script)translation=false}else translation=!translation;g.assists++;render();save();return}
- if(id==='undo'){$('#line').value=draft=draft.trim().split(' ').slice(0,-1).join(' ');return}
+ if(id==='undo'){$('#line').value=g.draft=draft=draft.trim().split(' ').slice(0,-1).join(' ');save();return}
  if(id==='sample'||id==='tip')return tooltip(id==='sample')
  if(id==='example')return speak(info.answer,0,.9,el)
  if(id==='mic'){
- recorder(el,url=>{selfUrl=url;$('#self').innerHTML='<div class="card"><b>'+esc(info.answer)+'</b><p class="hint">回听自己的表达。对照示范，确认关键内容和语序。仅本地自评，不做自动识别。</p><div class="row">'+b('mine','回听','light')+b('example','听示范','light')+b('selfPass','我说对了')+b('again','再练','tiny')+'</div></div>';$('#dock').scrollTop=$('#dock').scrollHeight},toast);return}
+ recorder(el,url=>{selfUrl=url;attempted=false;$('#self').innerHTML='<div class="card"><b>'+esc(info.answer)+'</b><p class="hint">回听自己的表达。对照示范，确认关键内容和语序。录音留在本机。可选本地转写，首次下载约 53 MB，转写结果不代表发音分数。</p><div class="row">'+b('asr','本机识别')+b('mine','回听','light')+b('example','听示范','light')+b('selfPass','我说对了')+b('again','再练','tiny')+'</div><p class="hint" id="asrStatus"></p></div>';$('#dock').scrollTop=$('#dock').scrollHeight},toast);return}
+ if(id==='asr'){
+ const tip=$('#asrStatus'),url=selfUrl
+ if(!tip||!url)return
+ const report=t=>{tip.textContent=t;$('#dock').scrollTop=$('#dock').scrollHeight}
+ el.disabled=true;report('准备本机识别…')
+ import('./asr/asr.js').then(m=>m.recognize(url,report)).then(t=>{
+ if(selfUrl!==url||!tip.isConnected)return
+ if(!t)return report('没有听清，请靠近麦克风再说一次。')
+ draft=t;$('#line').value=t
+ report('听到「'+t+'」。已填入输入框，可修正识别偏差，再点「说完了」。')
+ $('#line').scrollIntoView({block:'nearest'})
+ }).catch(()=>report('本机识别暂不可用。仍可回听、自评或打字。')).finally(()=>el.disabled=false);return}
  if(id==='mine'){attempted=true;return speak(selfUrl,0,1,el)}
  if(id==='selfPass'&&selfUrl){if(!attempted)return toast('请先回听录音再自评。');g.spoken=(g.spoken||0)+1;advance();return}
  if(id==='again'){attempted=false;endMic();$('#self').innerHTML='';bad('已加入复习。试试说慢一些，再录一遍。');return}
@@ -133,14 +145,14 @@ function interact(id,el){
  if(id==='review')return review()
  if(id==='file')return exam()
  if(id==='bag')return pocket()
- if(id==='nextDay'&&g.done==='won')return startDay(g.day+1)
+ if(id==='nextDay'&&g.done==='won')return startDay(g.day+1,undefined,true)
  if(id==='retry')return startDay(g.day)
  if(id==='restart'){modal('重新开始今天','会更换当天的任务数据。已收集的纪念章和复习记录保留。<div class="task">'+b('retry','开始新一轮')+'</div>');return}
  if(id==='msg')return msg()
  if(id==='counter'){if(g.step===0)return act('go');if(g.step<=3)return play(1);return pocket()}
  if(id==='train'){if(g.step===8)return act('go');g.x=.88;toast(g.step<4?'还没买票，先去左边的售票窗。':'先确认行程，再来上车。');return}
  if(id.startsWith('track-'))return act(id)
- if(id==='service'){g.x=.61;modal('问讯处 · 信息没听清时','<p>问讯员朝你点点头。选择一句请求，再听一遍当前语音。</p>'+['Wie bitte?','Können Sie das bitte wiederholen?','Können Sie bitte langsamer sprechen?','Auf welchem Gleis fährt der Zug ab?'].map((t,i)=>'<div class="card">'+b('ask'+i,icon('sound')+t,'tiny')+'<br>'+['请再说一遍？','请您重复一下好吗？','您能慢一点说吗？','这班车从哪个站台发车？'][i]+'</div>').join(''));return}
+ if(id==='service'){g.x=.61;if(g.step===6){tooltip();return};modal('问讯处 · 信息没听清时','<p>问讯员朝你点点头。选择一句请求，再听一遍当前语音。</p>'+['Wie bitte?','Können Sie das bitte wiederholen?','Können Sie bitte langsamer sprechen?','Auf welchem Gleis fährt der Zug ab?'].map((t,i)=>'<div class="card">'+b('ask'+i,icon('sound')+t,'tiny')+'<br>'+['请再说一遍？','请您重复一下好吗？','您能慢一点说吗？','这班车从哪个站台发车？'][i]+'</div>').join(''));return}
  if(id.startsWith('ask')){let t=el.textContent;close();if(!db.mute)speak(t).then(()=>{if(id!=='ask3')play(id==='ask2'?.75:1);else if(g.step>=5)speak(info.r.change)});if(db.mute||id==='ask3'&&g.step<5)toast(id==='ask3'?'先按流程核对车次，留意临时广播。':'已显示德语字幕。');return}
  extra(id,el,g,info,advance,render)
 }

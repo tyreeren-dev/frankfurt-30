@@ -1,0 +1,102 @@
+.exam {
+  --e-ink:#183f39; --e-muted:#516963; --e-paper:#fffdf6; --e-cream:#f6f1e4;
+  --e-soft:#e3efe5; --e-line:#cad5c9; --e-warm:#f9b164; --e-rust:#8a381c;
+  position:relative; isolation:isolate; color:var(--e-ink); background:var(--e-cream);
+  text-align:left; font:16px/1.58 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+  letter-spacing:normal; overflow-wrap:anywhere; min-height:100%; width:100%;
+  container-type:inline-size; user-select:text; color-scheme:light;
+}
+.exam *, .exam *::before,.exam *::after{box-sizing:border-box}
+.exam .exWrap{width:min(100%,850px);padding:clamp(12px,3cqw,30px);margin:0 auto}
+.exam h2,.exam h3,.exam p,.exam small,.exam label,.exam a{font:inherit;color:inherit;margin:0;text-shadow:none;letter-spacing:normal}
+.exam h2{font-size:clamp(23px,4cqw,32px);font-weight:850;line-height:1.28;margin:0 0 18px}
+.exam h3{font-size:19px;font-weight:780;line-height:1.38;margin:.45em 0}
+.exam p{margin:.65em 0}
+.exam .exSub,.exam small{display:block;color:var(--e-muted);font-size:13px;font-weight:600}
+.exam .exSub{font-size:11px;letter-spacing:.13em;color:var(--e-rust);margin:8px 0}
+.exam .exTip{font-size:14px;color:var(--e-muted)}
+.exam .exBanner{background:var(--e-ink);color:#fffaf0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:clamp(14px,4cqw,28px);border-radius:16px;border-bottom:5px solid var(--e-warm)}
+.exam .exBanner h3{font-size:clamp(18px,3.8cqw,24px)}
+.exam .exBanner strong{color:var(--e-warm);font:800 clamp(32px,8cqw,58px)/1.2 ui-rounded,system-ui;white-space:nowrap}
+.exam .exBanner small{color:#f5ebd6;font-size:13px}
+.exam .exGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+.exam .exPaper{background:var(--e-paper);padding:clamp(14px,3cqw,23px);border:1px solid var(--e-line);border-radius:14px;margin:14px 0;box-shadow:0 3px 0 rgba(26,60,54,.05);position:relative}
+.exam .exGrid .exPaper{margin:0;border-top:4px solid var(--e-ink)}
+.exam .exNum{font:bold 40px/1 Georgia,serif;color:#b8cdbf;position:absolute;right:16px;top:10px}
+.exam .exTag{display:inline-block;vertical-align:middle;border:1px solid #e8c392;border-radius:6px;padding:3px 7px;color:#76431c;background:#fff0d6;font:bold 12px/1.45 system-ui}
+.exam button{font:650 15px/1.4 system-ui,sans-serif;cursor:pointer;background:var(--e-paper);border:1px solid #aebfb4;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;min-height:44px;width:auto;max-width:100%;height:auto;white-space:normal;position:static;color:var(--e-ink);padding:9px 14px;box-shadow:0 2px 0 rgba(23,61,55,.09);text-align:center;transition:background .12s,border-color .12s;touch-action:manipulation;letter-spacing:normal;text-shadow:none;transform:none}
+.exam button:hover:not(:disabled){background:var(--e-soft);border-color:#6b9480}
+.exam button:focus-visible,.exam input:focus-visible,.exam textarea:focus-visible,.exam summary:focus-visible{outline:3px solid #ce6929;outline-offset:3px}
+.exam button:disabled{opacity:.55;cursor:default}
+.exam button.exPrimary,.exam button.exOn{background:var(--e-ink);color:white;border-color:var(--e-ink)}
+.exam button.exPrimary:hover:not(:disabled),.exam button.exOn:hover:not(:disabled){background:#2c6356}
+.exam button.exMini{font-size:14px;min-height:36px;padding:5px 10px}
+.exam .exRow,.exam .exNav,.exam .exTabs,.exam .exKeys,.exam .exChoices,.exam .exBar,.exam .exPlayer{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:13px 0}
+.exam .exTrip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:18px 0}
+.exam .exTrip b{background:var(--e-soft);font:750 clamp(14px,3cqw,20px)/1.5 system-ui;border-radius:10px;padding:10px 0;text-align:center}
+.exam .exLog{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--e-line);font-size:14px}
+.exam .exLog>span:first-of-type{flex:1}
+.exam details{padding:10px 0;border-top:1px solid var(--e-line);margin-top:8px}
+.exam summary{cursor:pointer;line-height:1.5;padding:6px 0;list-style:revert;display:list-item}
+.exam details[open] summary{font-weight:bold}
+.exam .exQuote{white-space:normal;line-height:1.65;padding:16px 18px;border-left:4px solid #79a997;background:#f0f3e8;border-radius:0 8px 8px 0;margin:10px 0 18px}
+.exam .exText p b{display:inline-block;padding:0 7px;border-radius:5px;background:#ffe4bf}
+.exam .exQuestion{margin:8px 0;font-size:17px}
+.exam .exOptions{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));padding-top:14px}
+.exam .exOptions button{font-weight:500;gap:10px;justify-content:start;text-align:left;padding:14px;line-height:1.6;font-size:16px}
+.exam button[aria-pressed="true"],.exam button[aria-pressed="true"]:hover{background:#e2f0df;color:#16382d;box-shadow:inset 0 0 0 2px #256456;border-color:#256456}
+.exam .exLetter{display:inline-grid;place-items:center;width:25px;height:25px;flex-shrink:0;border-radius:50%;background:#e9e9df;color:var(--e-ink);font-weight:bold;font-size:13px}
+.exam [aria-pressed="true"] .exLetter{background:var(--e-ink);color:white}
+.exam .exPics button{flex-direction:column;align-items:center;justify-content:center;text-align:center;position:relative;padding:16px}
+.exam .exPics .exLetter{position:absolute;top:7px;left:7px}
+.exam .exPic{display:flex;align-items:center;justify-content:center;height:56px;white-space:nowrap;font-size:26px;font-weight:800}
+.exam .exPic svg{width:63px;height:40px}
+.exam .exBar{background:var(--e-cream);border-bottom:1px solid #bacea9;position:sticky;top:0;z-index:2;margin:0 0 20px;justify-content:space-between;padding:8px 0}
+.exam time{font:700 19px/1.5 ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.exam .exPlayer{color:var(--e-ink);background:#fbe6cc;border-radius:10px;padding:8px 14px}
+.exam .exWave{font-size:20px;letter-spacing:2px;color:#ad4f23}
+.exam .exPlaying{animation:ex-wave .65s ease infinite alternate}
+@keyframes ex-wave {from{transform:scaleY(.5)}to{transform:scaleY(1.35)}}
+@media (prefers-reduced-motion:reduce){.exam .exPlaying{animation:none}}
+.exam .exNav button{min-height:36px;font-size:13px;width:36px;padding:0}
+.exam .exNav button.exDone{border-bottom:4px solid #cb752f}
+.exam .exNav button:disabled{opacity:.75}
+.exam .exTabs button{flex:1 0 auto;padding:7px}
+.exam .exCard{text-align:center;font:700 clamp(22px,6cqw,34px)/1.55 Georgia,serif;background:#f4f3e6;padding:24px;border:2px dashed #bbccbc;border-radius:12px}
+.exam .exIcon svg{width:145px;max-width:90%;height:auto;display:inline}
+.exam .exRating{padding:15px 0;border-top:1px dashed #bbcbbb}
+.exam .exChoices button{flex:1;padding:8px 4px;font-size:14px}
+.exam .exAudit{display:flex;align-items:flex-start;gap:8px;margin:16px 0}
+.exam .exAudit input{flex-shrink:0;width:21px;height:21px;appearance:auto;accent-color:var(--e-ink)}
+.exam input:not([type=checkbox]),.exam textarea{display:block;width:100%;max-width:100%;font:400 16px/1.55 system-ui;letter-spacing:normal;padding:10px 12px;border:1.5px solid #adc1b4;background:white;border-radius:8px;color:#162d28;box-shadow:none;height:auto;resize:vertical;margin:5px 0 12px}
+.exam .exField{display:block;font-weight:550}
+.exam .exKeys button{min-width:34px}
+.exam .exKeys{gap:4px}
+.exam .exWrong{color:#ae3a24}
+.exam .exWarn:not(:empty),.exam .exNotice{color:#853518;background:#ffecd5;border-radius:9px;padding:12px}
+.exam .exConfirm{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(13,42,37,.5);z-index:10;padding:14px}
+.exam .exConfirm .exPaper{width:min(400px,100%);box-shadow:0 10px 30px rgba(13,42,37,.18)}
+.exam .exCheck{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:5px}
+@container (max-width:620px){
+  .exam .exGrid{grid-template-columns:1fr}
+  .exam .exGrid .exPaper{padding:14px}
+  .exam .exGrid h3{display:inline;margin-left:10px}
+  .exam .exGrid .exRow{margin:6px 0 0}
+  .exam .exBar{font-size:14px;gap:5px}
+  .exam .exTabs button{font-size:13px;min-height:39px}
+  .exam .exOptions.exPics{grid-template-columns:1fr}
+  .exam .exPics button{flex-direction:row;justify-content:flex-start;padding:8px}
+  .exam .exPics .exLetter{position:static}
+  .exam .exPics button>span:nth-child(2){display:flex;align-items:center;text-align:left;gap:12px}
+  .exam .exPic{height:44px;min-width:60px;font-size:23px}
+  .exam .exTrip small{font-size:11px}
+  .exam .exBanner{font-size:13px}
+}
+.exam .exBar{top:var(--ex-top,0)}
+.exam .exPlayer strong,.exam .exWarn strong{color:inherit;font:700 15px/1.5 system-ui}
+.exam .exGrid .exTag{margin-right:8px}
+.exam .exWrap{scroll-padding-top:calc(var(--ex-top,0px) + 60px)}
+.exam button,.exam input,.exam textarea{scroll-margin-top:calc(var(--ex-top,0px) + 62px)}
+.exam .exBreak{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:8px 0;font-size:14px}
+.exam .exBreak progress{display:block;width:100%;height:10px;accent-color:#28715d}
+@container(max-width:440px){.exam .exBreak{grid-template-columns:repeat(2,minmax(0,1fr))}}
