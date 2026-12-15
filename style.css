@@ -26,3 +26,52 @@ dialog{background:var(--paper);color:var(--ink);border:3px solid var(--ink);bord
 @media(min-height:950px) and (min-width:1150px){nav button,.tag,.tag small,.meta,.tiny,.hint,.ticks,.portrait b,#spots button,button.light,.chip,.cash,.script small{font-size:18px}#dock{width:min(1220px,95%);font-size:18px}.tag b,.cash{font-size:19px}}
 @media(max-width:700px){#dock .voice{row-gap:1px}#dock .voice [data-act=instructions]{font-size:12px;padding:4px}#dock .voice [data-act=instructions] svg{display:none}#dock .voice .sound i:nth-child(n+9){display:none}#dock .voice .sound{gap:4px}.voice button{padding-inline:7px}.voice .tiny{font-size:13px}.picker .chip{min-width:44px}}
 @media(prefers-reduced-motion:reduce){.playing{outline:2px solid #ecb157}}
+
+/* Keep map labels and controls legible on the train or at a desk. */
+.ticks{color:#405e62}
+#dock .row.task{gap:9px}
+#dock .tiny,#dock:has(.build) .tiny,#dock:has(.build) .sound{min-height:44px;min-width:44px}
+@media(min-width:701px){
+ #nav button,#spots button,.tag,.tag small,.hud>button,.cash .clock,.portrait b,.meta,.ticks,#dock .tiny,#dock .hint,.script small{font-size:clamp(16px,1vw,18px)}
+}
+@media(min-width:1150px) and (min-height:950px){
+ #nav button,#spots button,.tag,.tag small,.hud>button,.cash .clock,.portrait b,.meta,.ticks,#dock .tiny,#dock .hint,.script small,#toast{font-size:18px}
+}
+@media(max-width:700px){
+ header{height:92px;display:grid;grid-template-rows:46px 46px;grid-template-columns:repeat(4,1fr);gap:0;align-items:center}
+ header h1{grid-area:1/1/2/5;font-size:16px;justify-self:start}
+ #nav{display:contents}
+ #nav button{padding:4px;gap:6px;min-width:44px;justify-content:center;font-size:16px;min-height:44px;grid-row:2}
+ #nav button[data-act=sound],#nav button[data-act=save]{position:absolute;grid-row:1;top:2px;right:53px;width:44px}
+ #nav button[data-act=save]{right:7px}
+ #nav button:not([data-act=save]) span{display:inline}
+ #stage{min-height:calc(100dvh - 92px)}
+ #spots button,.meta,.ticks,.tag b,.tag,.hud>button,#dock .tiny,#dock .voice button,#dock .voice [data-act=instructions],#dock .chip{font-size:16px;letter-spacing:0}
+ #dock .voice .sound i:nth-child(n+5){display:none}
+ #dock .voice .tiny{padding-inline:4px}
+ #dock .voice [data-act=script] svg{display:none}
+ .voice{gap:4px}
+ .hud{left:2%;right:2%}
+ .tag,.hud>button{padding:7px 8px;gap:6px}
+ .tag{max-width:65%}
+ .cash .clock,.cash i{display:none}
+ .tag small{display:none}
+ .story .row{gap:8px}
+ .meta{gap:2px}
+ .ticks i{display:none}
+ #dock .chip{padding-inline:9px}
+ #dock .row .tiny{padding-inline:4px}
+}
+@media(max-width:368px){
+ #dock .voice .audioBars{display:none}
+ #dock .voice button,#dock .voice [data-act=instructions]{font-size:15px}
+ .tag b,.tag,.hud>button,#spots button{font-size:14px}
+ .tag{gap:4px}
+}
+@media(max-width:368px){
+ #spots button[data-act=counter]{left:19%!important}
+ #spots button[data-act=service]{left:58%!important;top:56%!important}
+}
+#dock .task[hidden]{display:none}
+#dock .row .speak-first{border:1px solid #9db5ab;padding-inline:9px}
+#dock .row .speak-first[aria-pressed=true]{color:white;background:var(--jade)}

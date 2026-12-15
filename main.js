@@ -11,7 +11,7 @@ window.__GA_READY__=false
 const locale=await fetch('./i18n/zh-CN.json').then(r=>r.json()).catch(()=>null)
 if(locale)document.title=locale.title+' · Frankfurt am Main'
 function instructions(){
- stop()
+ stop();endMic()
  modal('在法兰克福的第一天', ['guide','goal','hearing','speaking','feedback','wait'].map((k,i)=>'<div class="card"><b>'+['走动','赶车','听力','口语','复习','时间'][i]+'</b><p>'+esc(locale?.[k])+'</p></div>').join('')+'<p class="hint">点标题或按 Esc 可以随时打开说明。点击背包可以布置自己的家。</p>')
 }
 const heading=$('h1')
@@ -48,12 +48,12 @@ function voice(){
 function text(){
  return view()||translation?'<div class="script"><span lang="de">'+esc(info.de)+'</span>'+(translation?'<small>'+esc(info.zh)+'</small>':'')+'</div>':''
 }
-const endButton=label=>ga('go',label+icon('next'))
+const endButton=label=>ga('go',label+icon('next')).replace('<button','<button data-ga-prompt="go"')
 function task(){
  const d=info
  if(d.answer){
  let parts=shuffle(d.parts||d.answer.replace(/[,.!?]/g,'').split(' '),g.seed+g.step)
- return '<div class="build"><input aria-label="德语回答" id="line" lang="de" autocomplete="off" spellcheck="false" maxlength="160" placeholder="输入德语，或点下方词块" value="'+esc(draft)+'">'+b('undo','撤回','tiny')+ga('submit','说完了'+icon('next'))+'</div><div class="task">'+parts.map((p,i)=>ga('part-'+i,esc(p),'chip')).join('')+'</div><div class="row">'+(db.mute?'':b('mic',micLabel,'tiny'))+b('sample','看示范','tiny')+b('tip','提示','tiny')+(g.day===1&&g.step===1?b('msg','重听 Lea','tiny'):'')+'</div><div id="self"></div>'
+ return '<div class="build"><input aria-label="德语回答" id="line" lang="de" autocomplete="off" spellcheck="false" maxlength="160" placeholder="'+(db.speakFirst?'先开口，再输入德语':'输入德语，或点下方词块')+'" value="'+esc(draft)+'">'+b('undo','撤回','tiny')+ga('submit','说完了'+icon('next'))+'</div><div class="task" id="wordTiles"'+(db.speakFirst?' hidden':'')+'>'+parts.map((p,i)=>ga('part-'+i,esc(p),'chip')).join('')+'</div><div class="row">'+(db.mute?'':b('mic',micLabel,'tiny'))+b('sample','看示范','tiny')+b('tip','提示','tiny')+'<button class="tiny speak-first" data-act="tiles" aria-controls="wordTiles" aria-pressed="'+!!db.speakFirst+'">'+(db.speakFirst?'显示词块':'收起词块')+'</button>'+(g.day===1&&g.step===1?b('msg','重听 Lea','tiny'):'')+'</div><div id="self"></div>'
  }
  if(d.type==='pay')return '<div class="coins">'+[500,200,100,50,20,10].map(n=>ga('coin-'+n,n>=100?n/100+' €':n+' ct',n===500?'bill':'')).join('')+ga('clear','收回','tiny')+ga('pay','付 '+money(g.coins))+'</div>'
  if(d.type==='board')return '<div class="depart">'+d.trains.map((a,i)=>ga('train-'+i,'<span>'+a.time+'</span> '+a.city+' · Gl. '+a.track,'')).join('')+'</div>'+b('msg','重听 Lea','tiny')
@@ -61,18 +61,26 @@ function task(){
  return d.custom||''
 }
 function render(){
+ const oldFocus=document.activeElement
+ const refocus=oldFocus?.matches(':focus-visible')&&oldFocus.closest('#stage,#nav')
  info=data();document.documentElement.dataset.gaState=g.done==='playing'?'playing':'ended';g.scene=info.scene;g.person=info.person
  chrome()
  const n=info.length,won=g.done==='won',lost=g.done==='lost',d=$('#dock')
  let headline=won?(info.r?'你坐上了去 '+info.r.city+' 的车！Lea 会在车站入口等你。':info.end):lost?(g.timedOut?'列车开走了，下次留点时间给自己。':'站台不对，列车已经开走了。'):info.title
  const actions=won?b('home','布置新家','light')+b('daily','今日手册','light')+(g.day<30?b('nextDay','第 '+(g.day+1)+' 天 '+icon('next')):b('file','参加模考'))+b('retry','再玩一次','tiny'):lost?b('retry','重新出发')+b('review','复习失误','light'):voice()+(info.go?endButton(info.go):'')
- d.innerHTML='<div class="portrait"><canvas width="42" height="42"></canvas><b>'+esc(info.name)+'</b></div><div class="story"><div class="meta"><span>'+icon(won?'ticket':'mail')+(won?'获得纪念章 · '+info.reward:lost?'错过列车':info.tag)+'</span><div class="ticks">'+Array.from({length:n},(_,i)=>'<i class="'+(i<=g.step?'on':'')+'"></i>').join('')+' '+(g.step+1)+'/'+n+'</div></div><h2 data-ga-copy="subtitle" data-ga-prompt="go">'+headline+'</h2>'+(won?'<p class="hint">本次失误 '+g.errors+' 次 · 使用提示 '+g.assists+' 次 · '+(g.spoken||0)+' 次录音自评</p>':lost?'<p class="err" data-ga-cause>'+(g.timedOut?'原定 '+info.r.time+' 发车。请留意时间，先办完乘车手续。':'你去了 '+g.wrong+' 站台。'+esc(info.zh)+' 这句已放进复习本。')+'</p>':text())+'<div class="actions">'+actions+'</div>'+(!won&&!lost?task():'')+'<div class="err" role="status">'+esc(error)+'</div><div id="aid"></div></div>'
+ d.innerHTML='<div class="portrait"><canvas width="42" height="42"></canvas><b>'+esc(info.name)+'</b></div><div class="story"><div class="meta"><span>'+icon(won?'ticket':'mail')+(won?'获得纪念章 · '+info.reward:lost?'错过列车':info.tag)+'</span><div class="ticks">'+Array.from({length:n},(_,i)=>'<i class="'+(i<=g.step?'on':'')+'"></i>').join('')+' '+(g.step+1)+'/'+n+'</div></div><h2 data-ga-goal'+(g.step===0&&g.day===1?' data-ga-copy="subtitle"':'')+'>'+headline+'</h2>'+(won?'<p class="hint">本次失误 '+g.errors+' 次 · 使用提示 '+g.assists+' 次 · '+(g.spoken||0)+' 次录音自评</p>':lost?'<p class="err" data-ga-cause>'+(g.timedOut?'原定 '+info.r.time+' 发车。请留意时间，先办完乘车手续。':'你去了 '+g.wrong+' 站台。'+esc(info.zh)+' 这句已放进复习本。')+'</p>':text())+'<div class="actions">'+actions+'</div>'+(!won&&!lost?task():'')+'<div class="err" role="status">'+esc(error)+'</div><div id="aid"></div></div>'
+ if(g.step===1&&g.done==='playing')d.querySelector('.meta span').dataset.gaConfirmed='go'
  face(won&&g.day===1?1:info.who);d.scrollTop=0
  if(g.day===1&&g.step===0&&g.done==='playing'){
  const hint=document.createElement('button');hint.className='tiny';hint.dataset.act='instructions';hint.innerHTML=icon('info')+'玩法'
  $('.voice').append(hint)
  }
  if($('#line')){$('#line').oninput=e=>{g.draft=draft=e.target.value;save()};$('#line').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)act('submit')}}
+ if(refocus){
+ const selector=oldFocus.dataset.gaAction?'[data-ga-action="'+oldFocus.dataset.gaAction+'"]':oldFocus.dataset.act?'[data-act="'+oldFocus.dataset.act+'"]':null
+ const target=(selector&&$(selector))||$('#line')||$('#dock button')
+ target?.focus({preventScroll:true})
+ }
 }
 function transition(){endMic();stop();draft=g.draft='';script=translation=false;error='';selfUrl='';attempted=false;g.heard=0;token++;render();save()}
 function checkDeadline(){
@@ -145,13 +153,22 @@ function msg(){
  $('[data-act=readMsg]').onclick=read
 }
 function pocket(){
- modal('通勤包',b('home','我的家 · 布置与收藏')+'<h3>今天的零用钱 · '+$('.cash').lastChild.textContent+'</h3>'+(g.day===1&&g.step>=4?'<div class="ticket">FRANKFURT HBF → '+info.r.city.toUpperCase()+'<br>Einzelfahrt · '+money(info.r.price)+'</div>':'')+(g.day===1?b('msg','Lea 的语音消息','light'):'')+'<h3>纪念章 · '+db.bag.length+' / 30</h3>'+(db.bag.map(w=>'<div class="ticket">'+esc(w)+'</div>').join('')||'完成今天的任务，收下第一枚纪念章。')+'<p class="hint">点地面或用左右方向键行走，点场景中的标记互动。黄色箭头标着你。游戏内的价格和时刻为虚构。</p>'+(g.day===1&&g.done==='playing'?b('wait5','在长椅等 5 分钟（可能误车）','tiny'):'')+b('restart','重玩今天','light'))
+ modal('通勤包',b('home','我的家 · 布置与收藏')+'<h3>'+currentTime()+' · 今天的零用钱 · '+$('.cash').lastChild.textContent+'</h3>'+(g.day===1&&g.step>=4?'<div class="ticket">FRANKFURT HBF → '+info.r.city.toUpperCase()+'<br>Einzelfahrt · '+money(info.r.price)+'</div>':'')+(g.day===1?b('msg','Lea 的语音消息','light'):'')+'<h3>纪念章 · '+db.bag.length+' / 30</h3>'+(db.bag.map(w=>'<div class="ticket">'+esc(w)+'</div>').join('')||'完成今天的任务，收下第一枚纪念章。')+'<p class="hint">点地面或用左右方向键行走，点场景中的标记互动。黄色箭头标着你。游戏内的价格和时刻为虚构。</p>'+(g.day===1&&g.done==='playing'?b('wait5','在长椅等 5 分钟（可能误车）','tiny'):'')+b('restart','重玩今天','light'))
 }
 function interact(id,el){
  if(id==='instructions')return instructions()
  if(id==='play'||id==='slow')return play(id==='play'?1:.75)
  if(id==='sound'){token++;db.mute=!db.mute;silence(db.mute);endMic();save();render();toast(db.mute?'静音学习 · 德语字幕已打开':'声音已开启');return}
  if(id==='script'||id==='zh'){endMic();selfUrl='';if(id==='script'){script=!script;if(!script)translation=false}else translation=!translation;g.assists++;render();save();return}
+ if(id==='tiles'){
+ db.speakFirst=!db.speakFirst
+ $('#wordTiles').hidden=db.speakFirst
+ $('#line').placeholder=db.speakFirst?'先开口，再输入德语':'输入德语，或点下方词块'
+ el.textContent=db.speakFirst?'显示词块':'收起词块'
+ el.setAttribute('aria-pressed',String(!!db.speakFirst))
+ if(db.speakFirst)toast('已收起词块。接下来先试着自己说。')
+ save();return
+ }
  if(id==='undo'){$('#line').value=g.draft=draft=draft.trim().split(' ').slice(0,-1).join(' ');save();return}
  if(id==='sample'||id==='tip')return tooltip(id==='sample')
  if(id==='example')return speak(info.answer,0,.9,el)
