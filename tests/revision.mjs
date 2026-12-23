@@ -57,4 +57,14 @@ html=html.replace('script-src \'self\'','script-src \'self\' '+csp)
 if(!html.includes('<script type="module" src="'+output+'?v='+version(output)+'"'))throw Error('Missing distribution script')
 if(write)writeFileSync(join(base,'index.html'),html)
 else if(html!==original)throw Error('Update asset references with node tests/revision.mjs --write')
-console.log('Checked',Object.keys(imports).length,'source modules, styles and one bundled entry script.')
+const companionPath='partner/index.html'
+const oldCompanion=read(companionPath).toString('utf8')
+const companion=oldCompanion.replace(/(href|src)="(practice\.css|session\.js|guest\.svg)(\?v=[^"]+)?"/g,
+ (_,attr,path)=>attr+'="'+path+'?v='+version('partner/'+path)+'"')
+if(write)writeFileSync(join(base,companionPath),companion)
+else if(companion!==oldCompanion)throw Error('Refresh the companion links with node tests/revision.mjs --write')
+for(const file of ['partner/cards.pdf','partner/session.mp3','art/bahnhof.webp','art/city.webp','art/town.webp']){
+ const bytes=read(file)
+ if(bytes.length<30000)throw Error('Missing or incomplete asset '+file)
+}
+console.log('Checked',Object.keys(imports).length,'source modules, styles, companion and one bundled entry script.')

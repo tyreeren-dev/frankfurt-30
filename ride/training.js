@@ -118,6 +118,7 @@ export function launch({d,mode,p,back,exam}){
    '<h3>先熟悉题型，保留陌生卷</h3>'+sub('每章 11 个短任务。可以先听一段，也可以直接做写作或口语。分项练习不会打开整套卷。')+
    row(b('recommended',next+' · '+labels[focus[1]],'primary')+b('overview','选题型'))+
    '<div class="skillNav">'+skills.map((k,j)=>b('play:'+([0,3,6,8][j]),'<b>'+k+'</b><small>'+sections[j]+'</small>','skillQuick')).join('')+'</div>'+
+   '<a class="duoLink" href="./partner/'+(db.mute?'?silent=1':'')+'" target="_blank" rel="noopener noreferrer"><b>口语搭档</b><span>'+(db.mute?'静音接话':'逐句听，等你说完')+'</span>'+icon('next')+'</a>'+
    paper('<b>整套模拟考</b>'+sub('听约 20 分钟，读写合用 45 分钟，口试约 15 分钟。已打开 '+taken+' 套。整卷限时首考用于检查连续两套达到 75 分的个人目标。')+
     row(b('mock','进入整卷大厅','light')))+
    row(b('ear','听辨站 · 时间、数字、价格')+b('abc','字母与拼名')+

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#112e39">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; object-src 'none'; form-action 'none'; base-uri 'none'; media-src 'self' blob:; style-src 'self'; script-src 'self'">
+<title>口语搭档 · Frankfurt 30</title>
+<link rel="icon" href="../logo.svg">
+<link rel="stylesheet" href="practice.css?v=53cbc96b59c7">
+<script src="session.js?v=e30b48fe9af6" defer></script>
+</head>
+<body>
+<header><div class="strip">
+ <a href="../" class="home"><img alt="" src="../logo.svg">法兰克福 <strong>30</strong></a>
+ <span>口语搭档</span>
+ <button id="sound" aria-pressed="false">静音练</button>
+</div></header>
+<main>
+ <nav aria-label="选择一组练习" id="chapters">
+  <button data-start="0"><span>01</span>自我介绍</button>
+  <button data-start="3"><span>02</span>主题问答</button>
+  <button data-start="7"><span>03</span>请求回应</button>
+ </nav>
+ <section id="ticket" aria-label="搭档对练">
+  <div id="partner">
+   <div class="top"><span lang="de" id="role">Im Gespräch</span><span id="step"></span></div>
+   <div class="person"><img alt="" src="guest.svg?v=e609e2755cc3">
+    <div><div id="now" role="status"></div>
+    <div class="signal" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div id="small"></div></div>
+   </div>
+   <div id="spoken" hidden></div>
+  </div>
+  <div id="turn">
+   <div class="row"><span class="flag" id="kind"></span><button id="variant">换个身份</button></div>
+   <h1 id="task"></h1>
+   <div id="mission"></div>
+   <div id="control">
+    <button id="play" class="primary">听第一句</button>
+    <div id="extras">
+     <button id="repeat">重听</button>
+     <button id="slow">慢听</button>
+     <button id="pause" hidden>暂停</button>
+     <button id="text" aria-expanded="false" aria-controls="spoken">原文</button>
+     <button id="prev">上一句</button>
+    </div>
+   </div>
+   <div class="aids">
+    <details id="help"><summary>给个开头</summary><div id="tip"></div></details>
+    <details id="answer"><summary>说完再核对</summary><div id="sample"></div></details>
+   </div>
+   <div id="mode"><label><input type="checkbox" id="flow"><span>连续对练</span></label><span id="how">说完再走，想多久都行。</span></div>
+  </div>
+  <div id="done" hidden>
+   <div class="flag">练习结束</div><h1 id="success"></h1>
+   <p id="summary"></p><p id="try"></p>
+   <div class="row"><a class="primary" href="../">回到游戏</a><button id="next">练下一组</button></div>
+   <button id="goBack">回看最后一句</button>
+  </div>
+ </section>
+ <div id="notice" role="alert"></div>
+ <footer><p>合成语音 · 无需麦克风 · 不计入模考</p><div>
+  <a href="cards.pdf" target="_blank" rel="noopener">双人卡 PDF</a>
+  <a href="session.mp3" download="Frankfurt-A1-口语搭档.mp3">音频 2:30</a>
+  <a href="../">回到游戏</a>
+ </div></footer>
+ <noscript>逐句练习需要 JavaScript。也可以用上面的对练卡和音频。</noscript>
+</main>
+<audio preload="auto" id="voice"></audio>
+</body>
+</html>

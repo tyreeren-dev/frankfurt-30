@@ -6,6 +6,7 @@ import {hearingMiss,directions,waypoints} from './listen.js'
 import {keyParts} from './speechkit.js'
 import {scenePairs} from './matches.js'
 import {repair,wrongDestination} from './repair.js'
+import {lettersBar} from './keypad.js'
 import {plans} from './curriculum.js'
 
 const safePrompt=w=>esc(w).replaceAll('／','<br>')
@@ -112,9 +113,11 @@ export function session({root,t,s,seed,day,step=0,count=1,lead='',confirmed='',g
   if(self)return '<div class="voiceCheck"><b>回听时检查关键词和意思</b><div class="rLine">'+tool('myVoice',icon('play')+'回听自己','sound')+tool('hearModel','听示范','light')+tool('another','重录')+tool('recognize','本机转写','tiny',asrBusy?'disabled':'')+'</div><small>转写可选，首次约 53 MB。录音只在本页回听，转写不评发音。</small><div class="rLine">'+tool('spoken','自己说到了','primary')+tool('later','需要再练','light')+'</div></div>'
   if(s.compare)return '<div class="voiceCheck"><b>意思和关键条件都说到了吗？</b><p lang="de">'+esc(t.answer)+'</p><small>'+esc(t.tip)+'</small><div class="rLine">'+tool('same','意思一致 · 自评','primary')+tool('later','稍后再练','light')+tool('another','重新说')+'</div></div>'
   const show=!!s.tiles
-  const line='<div class="rLine entry"><input aria-label="德语回答" class="field" id="rideAnswer" lang="de" spellcheck="false" autocomplete="off" autocapitalize="sentences" placeholder="'+(early?'可以先用词块，也可直接输入':'试着先说，再用德语输入')+'" value="'+esc(s.value||'')+'" maxlength="170">'+(s.value?tool('undo','撤回','tiny'):'')+btn('submit','发给对方'+icon('next'),'primary')+'</div>'
+  const field=practice?'practiceLine':'rideAnswer'
+  const letters=!show&&/[äöüß]/i.test(t.answer)?'<div class="extraKeys" hidden>'+lettersBar(field)+'</div>':''
+  const line='<div class="rLine entry"><input aria-label="德语回答" class="field travelInput" id="'+field+'" lang="de" spellcheck="false" autocomplete="off" autocapitalize="sentences" placeholder="'+(early?'可以先用词块，也可直接输入':'试着先说，再用德语输入')+'" value="'+esc(s.value||'')+'" maxlength="170">'+(s.value?tool('undo','撤回','tiny'):'')+btn('submit','发给对方'+icon('next'),'primary')+'</div>'
   const support=show?'<div class="pieces2">'+tiles.map(([word,zh],i)=>btn('tile-'+i,'<span lang="de">'+esc(word)+'</span>'+(zh?'<small>'+esc(zh)+'</small>':''),'item')).join('')+'</div>':''
-  return line+support+'<div class="rLine routes">'+tool('tiles',show?'收起词块':'用词块',early&&!show?'light':'tiny')+
+  return line+letters+support+'<div class="rLine routes">'+tool('tiles',show?'收起词块':'用词块',early&&!show?'light':'tiny')+
    (muted()?'':tool('mic',icon('mic')+'录音','tiny recordMe'))+
    tool('compare','开口自评')+
    tool('example','看示范')+'</div>'
@@ -168,6 +171,8 @@ export function session({root,t,s,seed,day,step=0,count=1,lead='',confirmed='',g
   }
   const input=find('input')
   if(input){
+   const keys=find('.extraKeys')
+   if(keys)input.onfocus=()=>{keys.hidden=false}
    input.oninput=()=>{
     if(error){error='';const alert=find('.problem');if(alert)alert.textContent=''}
     s.value=digit?input.value.replace(t.format==='clock'?/[^0-9:]/g:/[^0-9]/g,'').slice(0,5):input.value

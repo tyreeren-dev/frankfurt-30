@@ -5,7 +5,7 @@
 #dock.ride{grid-template-columns:84px minmax(0,1fr);gap:20px;width:min(1080px,94%);padding:17px 24px 12px;bottom:clamp(12px,2.5vh,28px);max-height:64%;scrollbar-color:#8eac9f transparent;scrollbar-width:thin}
 .ride *,.guide2 *{min-width:0;overflow-wrap:anywhere}
 .ride svg,.guide2 svg{flex-shrink:0}
-.ride #rideAnswer,.ride .deskNumber,.guide2 input{font-size:17px;color:var(--ink);box-shadow:inset 0 2px 0 #1a43361c}
+.ride .travelInput,.ride .deskNumber,.guide2 input{font-size:17px;color:var(--ink);box-shadow:inset 0 2px 0 #1a43361c}
 .rideText{align-self:center}
 .person2,.keepsake{width:84px;border:3px solid var(--ink);border-radius:16px;background:#f6cf70;position:relative;align-self:start;box-shadow:0 3px 0 #16313e42}
 .person2 canvas{width:100%;image-rendering:pixelated;display:block;clip-path:inset(0 round 12px)}
@@ -190,7 +190,7 @@ nav .roadSwitch{order:-1;color:var(--sun);border:1px solid #edd49a70}
  .ticketButton small,.item small{font-size:14px}
  .rideContent .rTickets{gap:8px}
  .ride .numberTask .primary,.ride .entry .primary{font-size:15px;padding-inline:11px}
- .ride #rideAnswer,.ride .deskNumber{font-size:16px;padding-inline:8px;min-width:0}
+ .ride .travelInput,.ride .deskNumber{font-size:16px;padding-inline:8px;min-width:0}
  .ride .entry,.ride .routes{gap:4px}
  .ride .entry input{width:0}
  .ride .entry button svg{display:none}
@@ -654,7 +654,7 @@ nav .roadSwitch{order:-1;color:var(--sun);border:1px solid #edd49a70}
    information or word tiles are opened, unless the learner prefers a cut. */
 @media(max-width:700px) and (prefers-reduced-motion:no-preference){
  .onRoad #stage #street.measured{flex:0 0 auto;height:calc(100dvh - 73px - var(--rest))}
- .onRoad #stage #street.measured.cameraOn{transition:height .2s ease-in-out}
+ .onRoad #stage #street.measured.cameraOn{transition:height .28s cubic-bezier(.33,.22,.67,.78)}
 }
 .formats .formatItem{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px 0;border-top:1px dashed #c6beab}
 .formats .formatItem small{display:block;color:#3f5859;font-size:14px;line-height:1.5}
@@ -711,3 +711,14 @@ nav .roadSwitch{order:-1;color:var(--sun);border:1px solid #edd49a70}
  .onRoad #nav [data-act=review]:has(sup) svg{display:none}
  .onRoad #dock.ride .routes{scroll-margin-bottom:8px}
 }
+
+#lab a.duoLink{display:flex;align-items:center;gap:10px;padding:12px 14px;min-height:48px;margin-block:12px 16px;background:#def0e6;color:#0c5147;text-decoration:none;border:1px dashed #50877c;border-radius:10px}
+#lab a.duoLink span{font-size:14px}
+#lab a.duoLink svg{margin-left:auto;flex-shrink:0}
+#lab a.duoLink:hover{background:#c7ecdb}
+@media(max-width:380px){#lab a.duoLink{padding-inline:8px;gap:5px}#lab a.duoLink span{font-size:13px}}
+
+.ride .extraKeys{grid-column:1/-1}
+.ride .extraKeys[hidden]{display:none}
+.ride .extraKeys .umlautBar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:8px 0 2px}
+.ride .extraKeys .umlautBar button{padding:3px;min-width:0;min-height:44px;width:100%}
