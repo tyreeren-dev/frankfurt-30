@@ -22,7 +22,7 @@ import {signGeometry} from '../ride/boards.js'
 import {arrival,listening,hearingMiss,platformTags,directions,waypoints} from '../ride/listen.js'
 import {segments,keyParts} from '../ride/speechkit.js'
 import {talk} from '../ride/voices.js'
-import {alternatives,repair} from '../ride/repair.js'
+import {alternatives,repair,directionTags,wrongDestination} from '../ride/repair.js'
 import {chat,audio as neighborAudio} from '../ride/neighbors.js'
 import {jury,audio as peerAudio,unseenJury} from '../ride/jury.js'
 import {calls,audio as phoneAudio} from '../ride/calls.js'
@@ -44,6 +44,36 @@ const booth=talk(1),city=booth.pieces[1][0]
 for(const term of ['Hallo! Ich hätte gern eine Fahrkarte nach '+city+', bitte.','Ein Ticket von Frankfurt nach '+city+' bitte','Kann ich bitte eine Fahrkarte nach '+city+' bekommen?','Ich möchte gern nach '+city+' fahren.'])assert(matchLine(booth,term),term)
 for(const term of ['Ich komme aus '+city,'Nicht nach '+city,'Ich brauche nach '+city,'Ich möchte eine Fahrkarte von '+city,'Ich möchte bitte nicht nach '+city,'Ich fahre nach '+city+' fahren'])assert(!matchLine(booth,term),term)
 assert.equal(repair(booth,'Von '+city).tag,'来处与去向')
+for(const t of [booth,move(1,0),move(1,1)]){
+ const to=t.destination||city
+ for(const phrase of ['Ich fahre nach '+to+'.','Ich möchte nach '+to+' fahren.','Ich hätte gern ein Ticket nach '+to+', bitte.','Können Sie mich bitte nach '+to+' bringen?','Nach '+to+'.'])assert(matchLine(t,phrase),phrase)
+ for(const phrase of ['Nach Bonn.','Ich komme aus '+to,'Guten Morgen!','Von '+to,'Nicht nach '+to,'Ich fahre nach '+to+' fahren.'])assert(!matchLine(t,phrase),phrase)
+ assert(wrongDestination(t,'Einmal nach München, bitte.'))
+ assert(!wrongDestination(t,'Guten Tag.'))
+ assert.equal(repair(t,'Guten Morgen!').tag,'补上目的地')
+ assert.equal(repair(t,'von '+to).tag,'来处与去向')
+}
+assert(matchLine(move(1,0),'ich fahre nach Koeln'))
+assert(!matchLine(move(1,1),'ich fahre nach Koeln'))
+for(const v of ['Guten Morgen!','Morgen','Guten Tag!','Gern','',city,'Bitte','Hallo, ich heiße Lea.','Wie geht es Ihnen?'])assert.deepEqual(directionTags(booth,v),[])
+assert.deepEqual(directionTags(booth,'Nach '+city),['K1:follow'])
+assert.deepEqual(directionTags(booth,'Von '+city),['K1:violate'])
+assert.deepEqual(directionTags(booth,'Nach Hamburg, bitte.'),['K1:violate'])
+assert.deepEqual(directionTags(talk(2),'Nach Hamburg'),[])
+for(const [d,i,good,bad] of [
+ [3,0,'Zwei Tassen Kaffee, bitte.','Drei Tassen Kaffee, bitte.'],
+ [3,1,'Ich hätte gerne drei Brötchen.','Ich hätte gerne zwei Brötchen.'],
+ [8,0,'Ich wohne im 3. Stock.','Ich wohne im 4. Stock.'],
+ [12,0,'Wo geht es zum Bahnhof?','Wo geht es zur Post?'],
+ [16,1,'Mir ist die Hose zu groß.','Mir ist die Hose zu klein.'],
+ [18,1,'Heute habe ich leider keine Zeit.','Ich habe heute keine Zeit.'],
+ [20,0,'Wo stehen die Bücher?','Wo ist das Buch?'],
+ [26,1,'Ich bin gestern nach Bonn gefahren.','Ich fahre nach Bonn.'],
+ [28,0,'Könntest du das Fenster aufmachen?','Könntest du das Fenster zumachen?']
+]){
+ assert(matchLine(move(d,i),good),good)
+ assert(!matchLine(move(d,i),bad),bad)
+}
 assert.equal(repair(talk(17),'Wann fängt die Besprechung?').tag,'可分动词')
 assert.equal(repair(talk(5),'Die Wohnung ist noch frei?').tag,'词序')
 assert.equal(repair(talk(3),'Zwei Brötchne, bitte.').tag,'拼写')

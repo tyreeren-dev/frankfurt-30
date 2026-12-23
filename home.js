@@ -1,3 +1,4 @@
+import {sceneImage} from './ride/scenery.js'
 import {objects,favors,locations} from './furnishing.js'
 import {db,save,mistake} from './store.js'
 import {speak,stop,chime} from './sound.js'
@@ -31,6 +32,7 @@ export function home(){
  const target=favors[mission],owned=Object.hasOwn(room.items,selected),obj=objects[selected]
  const items=Object.keys(room.items).filter(k=>room.items[k]!==-1)
  const layer=locations.map(([l],i)=>'<div>'+items.filter(k=>room.items[k]===i).map(k=>btn('s'+k,pixel(+k),'piece')).join('')+'<span>'+l+'</span></div>').join('')
+ sceneImage(1)
  const body='<div class="meta"><span>家居券 × '+points+'</span><span>布置委托 '+room.solved.length+' / '+favors.length+'</span></div><div class="flat">'+layer+'</div>'+
  (target?'<div class="row">'+(db.mute?'':btn('hear',icon('play')+'听 Lea 的布置委托','sound'))+btn('show',reveal?'收起':'提示','tiny')+btn('check','请她来看看','primary')+'</div>'+((reveal||db.mute)?'<div class="script">'+esc(target[0])+(reveal?'<small>'+esc(target[1])+'</small>':'')+'</div>':''):'<div class="ticket">Willkommen zu Hause! 六次委托全部完成。你可以继续自由布置。</div>')+
  '<p class="hint">每天通关获得 2 张券，每份街坊委托再得 1 张。点下方物品，再选摆放位置。收起物品会保留所有权。</p><div class="pieces">'+objects.map(([de,zh,t,cost],i)=>btn('s'+i,pixel(i)+'<span>'+de+'</span><small>'+zh+' · '+(Object.hasOwn(room.items,i)?'已有':cost+' 券')+'</small>',selected===i?'chosen':'')).join('')+'</div><div class="card"><div class="row"><b>'+obj[0]+'</b>'+(db.mute?'':btn('say',icon('sound')+'听一听','tiny'))+'</div>'+

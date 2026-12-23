@@ -704,3 +704,10 @@ nav .roadSwitch{order:-1;color:var(--sun);border:1px solid #edd49a70}
  .onRoad #stage #dock.ride{max-height:96%;overflow-y:auto;overscroll-behavior:contain}
  .onRoad #stage .hud{top:7px}
 }
+
+@media(max-width:379px){
+ .onRoad #nav button{white-space:nowrap}
+ .onRoad #nav [data-act=review]:has(sup){gap:4px;padding-inline:1px}
+ .onRoad #nav [data-act=review]:has(sup) svg{display:none}
+ .onRoad #dock.ride .routes{scroll-margin-bottom:8px}
+}

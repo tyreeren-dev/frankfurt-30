@@ -46,6 +46,9 @@ const courteous=x=>{
   .replace(/ bitte (helfen|aufmachen|zeigen|geben|bringen|bekommen|decken|anprobieren|wiederholen|schreiben|sprechen|haben)$/,' $1')
  return short||x
 }
+// A known travel task supplies a city. Never infer one from an unrelated prompt.
+const destination=t=>t.kind==='talk'&&t.day===1?t.pieces[1][0]:t.kind==='move'?t.destination:''
+const greeting=/^(hallo|hi|guten tag|guten morgen|guten abend|entschuldigung|entschuldigen sie|morgen|moin|servus)$/
 export function accepts(t,attempt){
  const x=plain(attempt)
  if(!x)return false
@@ -53,7 +56,7 @@ export function accepts(t,attempt){
  const ok=values.some(y=>{
   const v=plain(y)
   if(v===x)return true
-  if(t.kind==='talk'&&x.split(' ').filter(w=>w==='bitte').length<2){
+  if((t.kind==='talk'||t.kind==='move')&&x.split(' ').filter(w=>w==='bitte').length<2){
    return courteous(x)===courteous(v)
   }
   if(t.kind==='reply'||t.kind==='move'){
@@ -63,27 +66,44 @@ export function accepts(t,attempt){
   return false
  })
  if(ok)return true
- if(t.kind!=='talk'||t.day!==1)return false
- const dest='(?:von frankfurt )?nach '+norm(t.pieces[1][0])
+ const place=destination(t)
+ if(!place)return false
+ const dest='(?:von frankfurt )?nach '+norm(place)
  const ticket='(?:eine (?:fahrkarte|karte)|ein ticket|einen fahrschein|einmal|1 mal)'
  const pattern=[
   '(?:(?:ich (?:moechte|haette gern|brauche|nehme|will)|fuer mich|geben sie mir) )?'+ticket+' '+dest,
   'ich (?:moechte|will|muss) '+ticket+' '+dest+' (?:kaufen|haben|bekommen)',
   '(?:kann|koennte) ich '+ticket+' '+dest+' (?:haben|bekommen|kaufen)',
   '(?:ich (?:moechte|will|muss) |einfach |nur )?'+dest+'(?: fahren)?',
-  'ich fahre '+dest
+  'ich (?:fahre|reise) '+dest,
+  'ich (?:moechte|muss|will|wuerde gern) (?:mit dem zug )?'+dest+' (?:fahren|reisen)',
+  '(?:bringen|fahren) sie mich (?:bitte )?'+dest,
+  '(?:koennen|koennten) sie mich (?:bitte )?'+dest+' (?:bringen|fahren)'
  ]
  if((x.match(/\bbitte\b/g)||[]).length>1)return false
  return new RegExp('^(?:'+pattern.join('|')+')$').test(courteous(x))
 }
-// A different city is a concrete conflict, even in an otherwise perfect sentence.
+// Only record a specific misconception with evidence. Unrelated words or a
+// greeting are still an incomplete request, but do not reverse a route.
+const cityNames=/\b(mainz|hanau|wiesbaden|frankfurt|koeln|berlin|bonn|dresden|muenchen|hamburg|stuttgart|leipzig|duesseldorf|dortmund|bremen|aachen|freiburg|ulm|wien|basel|zuerich|bern|graz|paris|london)\b/g
 export function wrongDestination(t,value=''){
- if(t.kind!=='talk'||t.day!==1||!value)return false
+ const target=destination(t)
+ if(!target||!value)return false
+ const city=plain(target),x=plain(value)
+ const cited=x.match(cityNames)||[]
+ const routes=Array.from(x.matchAll(/\b(?:nach|zum|zu|in) ([a-z]+)\b/g),m=>m[1])
+ if(routes.some(word=>cited.includes(word)&&word!==city))return true
+ return cited.length>0&&!cited.includes(city)
+}
+export function directionTags(t,value=''){
+ if(t.kind!=='talk'||t.day!==1||!value.trim())return []
+ if(accepts(t,value))return ['K1:follow']
  const x=plain(value)
- const city=plain(t.pieces[1][0])
- const route=x.match(/\b(?:nach|zum|zu|in) (mainz|hanau|wiesbaden|frankfurt|koeln|berlin|bonn)\b/)
- if(route)return route[1]!==city
- return /\b(mainz|hanau|wiesbaden)\b/.test(x)&&!(' '+x+' ').includes(' '+city+' ')
+ if(/\b(nicht|kein|keine|keinen|oder|statt|sondern|nie)\b/.test(x))return []
+ const places=x.match(cityNames)||[]
+ if(!places.length)return []
+ if(wrongDestination(t,value)||(/\b(von|aus)\b/.test(x)&&!/\bnach\b/.test(x)))return ['K1:violate']
+ return []
 }
 // Give one specific repair, without storing the learner's sentence in the review log.
 const diagnose=(tag,text)=>({tag,text})
@@ -104,9 +124,10 @@ export function repair(t,value){
  const x=plain(value),target=plain(t.answer)
  const all=[target,...t.alt.map(plain)]
  const de=' '+x+' '
- if(t.day===1&&t.kind==='talk'){
-  const city=plain(t.pieces[1][0])
-  if(/\b(von|aus)\b/.test(x)&&!/\bnach\b/.test(x))return diagnose('来处与去向','von 或 aus 引出来处。售票员问 Wohin，想知道你要去哪座城。')
+ if(destination(t)){
+  const city=plain(destination(t))
+  if(greeting.test(x))return diagnose('补上目的地','招呼打好了。再说要去哪里，试试 nach 加城市名。')
+  if(/\b(von|aus)\b/.test(x)&&!/\bnach\b/.test(x))return diagnose('来处与去向','von 或 aus 引出来处。问 Wohin 时，要说你想去的城市。')
   if(wrongDestination(t,value))return diagnose('目的地','有一个地名和约定不同。再看一眼刚才的目的地。')
   if(x===city||x===city+' bitte')return diagnose('去向介词','城市选对了。试着在它前面加上表示去向的那个小词。')
  }

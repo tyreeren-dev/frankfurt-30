@@ -116,7 +116,7 @@ export function session({root,t,s,seed,day,step=0,count=1,lead='',confirmed='',g
   const support=show?'<div class="pieces2">'+tiles.map(([word,zh],i)=>btn('tile-'+i,'<span lang="de">'+esc(word)+'</span>'+(zh?'<small>'+esc(zh)+'</small>':''),'item')).join('')+'</div>':''
   return line+support+'<div class="rLine routes">'+tool('tiles',show?'收起词块':'用词块',early&&!show?'light':'tiny')+
    (muted()?'':tool('mic',icon('mic')+'录音','tiny recordMe'))+
-   tool('compare','我已说完 · 自评')+
+   tool('compare','开口自评')+
    tool('example','看示范')+'</div>'
  }
  function heardClue(){
@@ -354,6 +354,11 @@ export function session({root,t,s,seed,day,step=0,count=1,lead='',confirmed='',g
    return attempt(s.picked.join('+'))
   }else return
   saveIt();draw(!s.example&&id!=='tiles')
+  if(!practice&&talk&&['tiles','text','zh','clue'].includes(id)){
+   // A short phone may need a little extra vertical room after expanding a tool.
+   const actions=find('.routes')
+   if(actions&&actions.getBoundingClientRect().bottom>innerHeight-6)actions.scrollIntoView({block:'nearest'})
+  }
   if(s.tiles&&key==='tile'){
    const input=find('input');if(input)input.scrollLeft=input.scrollWidth
    if(!muted()&&tiles[n]){run++;speak(tiles[n][0],0,.92,find('['+idTag+'="'+id+'"]'))}

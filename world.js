@@ -1,5 +1,6 @@
 import {availableToChat,speak} from './sound.js'
 import {stationBoards} from './ride/boards.js'
+import {sceneImage} from './ride/scenery.js'
 import {railway} from './ride/railway.js'
 import {chat} from './ride/neighbors.js'
 import {toast} from './ui.js'
@@ -218,7 +219,7 @@ export function world(get,move){
   if(t-last<(reduced?100:30))return
   last=t
  }
- if(scene!==g.scene){scene=g.scene;speakingUntil=0;signal=null;land.style.backgroundImage='url(art/'+(scene===0?'bahnhof':scene<=4?'city':'town')+'.png)';land.style.backgroundSize=scene?'200% 200%':'100% 100%';land.style.backgroundPosition=scene?((scene-1)%2*100)+'% '+(Math.floor((scene-1)%4/2)*100)+'%':'center'}
+ if(scene!==g.scene){scene=g.scene;speakingUntil=0;signal=null;land.style.backgroundImage=sceneImage(scene);land.style.backgroundSize=scene?'200% 200%':'100% 100%';land.style.backgroundPosition=scene?((scene-1)%2*100)+'% '+(Math.floor((scene-1)%4/2)*100)+'%':'center'}
  if(g.road&&g.day===1&&g.done!=='playing'){
   sample=ending(canvas,ctx,g,t,zone,reduced,revision,signal?.id)
   positionBubble(t);return

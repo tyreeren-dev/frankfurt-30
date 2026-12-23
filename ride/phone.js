@@ -4,6 +4,7 @@ import {speak,stop,endMic,chime} from '../sound.js'
 import {shuffle} from '../lingua.js'
 import {session} from './play.js'
 import {badges} from './model.js'
+import {sceneImage} from './scenery.js'
 import {calls} from './calls.js'
 
 const b=(id,label,css='light')=>'<button type="button" data-call="'+id+'" class="'+css+'">'+label+'</button>'
@@ -11,9 +12,8 @@ const row=html=>'<div class="rLine">'+html+'</div>'
 const hint=html=>'<p class="hint">'+html+'</p>'
 const read=(id,label)=>db.mute?'':b(id,icon('play')+label,'tiny')
 const image=(scene)=>{
- const file=scene===0?'bahnhof':scene<=4?'city':'town'
  const xy=scene?((scene-1)%2*100)+'% '+(Math.floor((scene-1)%4/2)*100)+'%':'center'
- return 'background-image:url(art/'+file+'.png);background-position:'+xy+';background-size:'+(scene?'200% 200%':'cover')
+ return 'background-image:'+sceneImage(scene)+';background-position:'+xy+';background-size:'+(scene?'200% 200%':'cover')
 }
 const tag=(c,s)=>'<div class="phoneArt" style="'+image(c.scene)+'"><canvas width="84" height="84" aria-hidden="true"></canvas><div><b>'+esc(c.name)+'</b><span>'+esc(s)+'</span></div></div>'
 const report=(result)=>result.heard?'原速听对':!result.ok?'已订正':result.mute?'静音读对':'借助提示'

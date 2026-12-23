@@ -3,11 +3,12 @@ import {esc,$,button as b,icon,toast,close} from '../ui.js'
 import {stop,chime,endMic,cue} from '../sound.js'
 import {face} from '../world.js'
 import {route} from '../station.js'
-import {born,setup,prepare,activity,context,badges,clean,markEvidence,ruleName,int2,judge,choices,tag} from './model.js'
+import {born,setup,prepare,activity,context,badges,clean,markEvidence,ruleName,int2,choices,tag} from './model.js'
 import {session,readable,resultText} from './play.js'
 import {plans,stages} from './curriculum.js'
 import {hub} from './hub.js'
 import {platformTags} from './listen.js'
+import {directionTags} from './repair.js'
 import {showRoute} from './ticket.js'
 import {keyParts} from './speechkit.js'
 import {budget} from './daily.js'
@@ -165,6 +166,7 @@ export function connect({get,next,render,begin}){
   const t=part=activity(g),s=g.state,z=g.proof.at(-1)
   if(s.speed===0&&t.kind==='talk'&&!s.built&&!s.value){s.tiles=true;s.built=true;s.aid=true}
   let lead=z?(z.spoken?'参考说法 · ':'')+z.label:''
+  if(t.format==='platform'&&z?.key==='talk')lead='已拿到去 '+route(g.seed).city+' 的票'
   if(z&&!clean(z.mark))lead=badges[z.mark]+' · '+lead
   const report=day1(g)&&g.step===1?state=>showRoute($('#spots .ticketSlip'),state.value):
     inputTag(t)?state=>showValue($('#spots .fieldSign'),t,state):null
@@ -227,7 +229,7 @@ export function connect({get,next,render,begin}){
    const choice=choices(part,g.seed+g.day*23+g.step*111)[+id.split('-')[1]]
    return ['K1:'+(choice===part.answer?'follow':'violate')]
   }
-  if(id==='submit'&&part.kind==='talk'&&g.state.value?.trim())return ['K1:'+(judge(part,g.state.value||'')?'follow':'violate')]
+  if(id==='submit'&&part.kind==='talk')return directionTags(part,g.state.value||'')
   if(id.startsWith('choose-')&&part.format==='platform')return platformTags(part,choices(part,g.seed)[+id.split('-')[1]])
   return []
  }
