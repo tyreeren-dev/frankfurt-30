@@ -29,4 +29,4 @@
 
 ## 本地运行
 
-项目采用 Game-Anything Native 工作流。背景为原创生成插画，角色与动作由 Canvas 绘制。无需构建步骤。在项目目录执行 `python3 -m http.server 8127 --bind 127.0.0.1`，用浏览器打开 `http://127.0.0.1:8127/`。用 Node.js 22.7 或更新版本执行 `node tests/course.mjs` 可以检查课程、调度和计分。自动测试的正确率与个人学习成绩无关。修改 JS、CSS 或音频清单后运行 `node tests/revision.mjs --write` 更新首页资源版本。发布前用 `node tests/revision.mjs` 检查引用。
+项目采用 Game-Anything Native 工作流。背景为原创生成插画，角色与动作由 Canvas 绘制。无需构建步骤。在项目目录执行 `python3 -m http.server 8127 --bind 127.0.0.1`，用浏览器打开 `http://127.0.0.1:8127/`。用 Node.js 22.7 或更新版本执行 `node tests/course.mjs` 可以检查课程、调度和计分。自动测试的正确率与个人学习成绩无关。首页使用预先打包的 `frankfurt.js`，本地转写保持按需加载。直接修改 `main.js`、各模块、中文界面文案和样式源文件。修改后需要用 `npm install --no-save --no-package-lock esbuild@0.28.2` 安装一次构建工具，再运行 `node tests/revision.mjs --write` 生成脚本并更新首页版本。发布前用 `node tests/revision.mjs` 检查引用。
