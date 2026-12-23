@@ -140,8 +140,10 @@ export function session({root,t,s,seed,day,step=0,count=1,lead='',confirmed='',g
  function draw(keep=false){
   if(!on())return
   const was=root.scrollTop
-  const contains=root.contains(document.activeElement)&&document.activeElement?.matches(':focus-visible')
-  const token=document.activeElement?.getAttribute(idTag)||document.activeElement?.dataset.ride
+  const prev=document.activeElement
+  const contains=root.contains(prev)&&prev?.matches(':focus-visible')
+  const token=prev?.getAttribute(idTag)||prev?.dataset.ride
+  const range=keep&&contains&&prev.matches('input')?[prev.selectionStart,prev.selectionEnd,prev.selectionDirection]:null
   const first=step===0&&day===1&&!practice
   const newHear=hearing&&!isOpen()
   if(!practice)document.documentElement.dataset.gaState=first&&newHear?'ready':'playing'
@@ -191,7 +193,10 @@ export function session({root,t,s,seed,day,step=0,count=1,lead='',confirmed='',g
     if(delta>0)window.scrollBy(0,delta)
    }
   }
-  if(contains&&token){
+  if(range&&input){
+   input.focus({preventScroll:true})
+   input.setSelectionRange(...range)
+  }else if(contains&&token){
    const current=[...root.querySelectorAll('button')].find(b=>b.getAttribute(idTag)===token||b.dataset.ride===token)
    ;(current||find('input')||find('button'))?.focus({preventScroll:true})
   }

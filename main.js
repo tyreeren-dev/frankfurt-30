@@ -44,8 +44,20 @@ document.addEventListener('keydown',e=>{
    }
    return
   }
-  if(key==='enter'&&document.activeElement===document.body&&document.documentElement.dataset.gaState==='ready'){e.preventDefault();$('#dock [data-ga-ui=start]')?.click();return}
-  if(key==='escape'&&g.done==='playing'){e.preventDefault();ride.open('pause');return}
+  if(key==='enter'&&document.activeElement===document.body&&document.documentElement.dataset.gaState==='ready'){
+   e.preventDefault()
+   const start=$('#dock [data-ga-ui=start]')
+   start?.focus({preventScroll:true})
+   start?.click()
+   return
+  }
+  if(key==='escape'&&g.done==='playing'){
+   e.preventDefault()
+   // WebKit can strand Tab on the body after a dialog without a focus origin.
+   if(document.activeElement===document.body)$('#dock button:not(:disabled)')?.focus({preventScroll:true})
+   ride.open('pause')
+   return
+  }
  }
  if(e.key==='Escape'&&!$('#panel').open){e.preventDefault();instructions()}
 })
