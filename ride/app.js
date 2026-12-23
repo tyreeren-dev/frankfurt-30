@@ -3,12 +3,15 @@ import {esc,$,button as b,icon,toast,close} from '../ui.js'
 import {stop,chime,endMic,cue} from '../sound.js'
 import {face} from '../world.js'
 import {route} from '../station.js'
-import {born,setup,prepare,activity,context,badges,clean,markEvidence,queue,ruleName,int2,judge,choices,tag} from './model.js'
+import {born,setup,prepare,activity,context,badges,clean,markEvidence,ruleName,int2,judge,choices,tag} from './model.js'
 import {session,readable,resultText} from './play.js'
 import {plans,stages} from './curriculum.js'
 import {hub} from './hub.js'
 import {platformTags} from './listen.js'
+import {showRoute} from './ticket.js'
 import {keyParts} from './speechkit.js'
+import {budget} from './daily.js'
+import {inputTag,showValue} from './numbers.js'
 
 const roadKey=(d,v)=>v?'road'+d:d
 const at=(id,txt,cls='light')=>{
@@ -64,9 +67,18 @@ export function connect({get,next,render,begin}){
   if(s.example)return ''
   const rail=day1(g)
   if(t.format==='platform')return ''
+  if(rail&&g.step===1){
+   return '<button type="button" class="ticketSlip" data-act="r:hear" title="'+(db.mute?'看售票员原话':'再听售票员')+'">'+
+    '<span class="slipBand"><b>'+icon(db.mute?'cc':'play')+'售票窗</b><span data-end="word">车票预览</span></span>'+
+    '<span class="slipStops" lang="de"><b data-end="from">Frankfurt</b><i aria-hidden="true">→</i><b data-end="to">…</b></span></button>'
+  }
+  const tag=inputTag(t)
+  if(tag)return '<button type="button" class="fieldSign '+t.format+'" data-act="r:hear" title="'+(db.mute?'看德语原文':'重听对方的话')+'">'+
+   '<span class="fieldLine"><span lang="de">'+icon(db.mute?'cc':'play')+' '+tag.name+'</span><b lang="de" data-number></b></span>'+
+   '<span class="valueLine"><small data-label></small><strong lang="de" data-said hidden></strong></span></button>'
   if(t.kind==='job')return flag('note',icon('file')+' '+esc(t.label),g.scene===1?27:70,48)
-  const text=rail&&g.step===0?'Lea 的留言':rail&&g.step===1?'售票窗':t.format==='platform'?'车站广播':t.name
-  return flag('hear',icon(t.kind==='hear'?'sound':'mail')+' '+esc(text),rail&&g.step===1?18:g.scene===1?26:71,48,true)
+  const text=rail?'Lea 的留言':t.name
+  return flag('hear',icon(t.kind==='hear'?'sound':'mail')+' '+esc(text),g.scene===1?26:71,48,true)
  }
  function day1(g){return g.day===1}
  function finish(mark,t,s){
@@ -81,6 +93,8 @@ export function connect({get,next,render,begin}){
   if(t.kind==='hear'){
    proof.listen=keyParts(t,day,s.index)
    proof.v=t.v
+   const reading=inputTag(t,t.answer)
+   if(reading?.line)proof.reading=reading.line
   }else if(t.kind==='job')proof.note=t.de
   else proof.spoken=true
   g.proof.push(proof)
@@ -120,14 +134,18 @@ export function connect({get,next,render,begin}){
   const info=context(g),day=g.day,won=g.done==='won',last=g.proof.at(-1)
   const done=g.proof.filter(x=>clean(x.mark)).length,repeat=g.proof.find(x=>!clean(x.mark))
   const short=done===g.proof.length?'本轮都独立完成。之后换个场景再检查。':repeat?'下次换题再试「'+ruleName(repeat.key)+'」。':''
-  const q=queue(p(),seeded?p().replayClock:undefined).length
   const section=day%5===0
   const endText=day===1?(g.caughtLater?'改乘下一班，':'')+'坐上去 '+route(g.seed).city+' 的车了！':''
   const here=day===1?'第一张车票':info.reward
   const title=day===30?'市民节的灯亮了。':endText||info.end
-  const options=(day<30?at('next','第 '+(day+1)+' 天 · '+esc(tag(day+1))+icon('next'),'primary'):at('file','准备模拟考'+icon('next'),'primary'))+
+  const schedule=won&&[5,15,30].includes(p().minutes)?budget(p(),g,db.exam,db.mute):null
+  const nextClass=schedule?'light':'primary'
+  const nextDay=day<30?at('next','第 '+(day+1)+' 天 · '+esc(tag(day+1))+icon('next'),nextClass):at('file','准备模拟考'+icon('next'),nextClass)
+  const routine=schedule?at('plan',schedule.finished?'✓ 今天练完了 · 看记录':'今日 '+schedule.steps.filter(x=>x.done).length+'/'+schedule.steps.length+' · '+schedule.steps.find(x=>!x.done)?.name+icon('next'),'primary'):''
+  const options=routine+nextDay+
    (section?at('bench','本章考场任务'):day===1?at('reverse','换你来卖票'):at('edit','帮忙改一句'))+
-   (q?at('review','到期复习 '+q):at('plan','我的 A1'))+(section?at('call-'+(day/5-1),icon('mail')+'街坊来电'):at('home','布置新家','tiny'))
+   (routine?'':at('plan','我的 A1'))+(section?at('call-'+(day/5-1),icon('mail')+'街坊来电'):at('home','布置新家','tiny'))
+  d.classList.toggle('sameBeat',d.classList.contains('finalStop'))
   d.classList.add('finalStop')
   d.innerHTML='<div class="keepsake '+(won?'':'delay')+'">'+icon(won?'ticket':'clock')+'<span>TAG '+int2(day)+'</span></div>'+
    '<div class="rideText"><div class="rideMeta">'+(won?(g.arrivalTier===2?'独立完成':g.arrivalTier===0?'同行完成':'完成任务')+' · '+esc(here):'晚一步 · 下一班车仍可用原票')+'</div>'+
@@ -148,7 +166,10 @@ export function connect({get,next,render,begin}){
   if(s.speed===0&&t.kind==='talk'&&!s.built&&!s.value){s.tiles=true;s.built=true;s.aid=true}
   let lead=z?(z.spoken?'参考说法 · ':'')+z.label:''
   if(z&&!clean(z.mark))lead=badges[z.mark]+' · '+lead
-  player=session({root:d,t,s,day:g.day,seed:g.seed,step:g.step,count:g.steps.length,lead,confirmed:Number.isInteger(z?.chosenIndex)?'choose-'+z.chosenIndex:'',guided:!!z&&!clean(z.mark),finish,active:()=>g===get()&&s===g.state})
+  const report=day1(g)&&g.step===1?state=>showRoute($('#spots .ticketSlip'),state.value):
+    inputTag(t)?state=>showValue($('#spots .fieldSign'),t,state):null
+  report?.(s)
+  player=session({root:d,t,s,day:g.day,seed:g.seed,step:g.step,count:g.steps.length,lead,report,confirmed:Number.isInteger(z?.chosenIndex)?'choose-'+z.chosenIndex:'',guided:!!z&&!clean(z.mark),finish,active:()=>g===get()&&s===g.state})
  }
  function chapter(g){
   const stage=plans[g.day-1].stage
@@ -171,7 +192,7 @@ export function connect({get,next,render,begin}){
    if(!player)return
    if(id==='note'){g.x=g.scene===1?.33:.62;$('#dock .ticketNote')?.scrollIntoView({block:'nearest'});return}
    g.x=g.day===1&&g.step===1?.24:g.scene===1?.30:.60
-   if(db.mute){toast('静音中，德语原文已展开。');return}
+   if(db.mute){$('#dock .transcript')?.scrollIntoView({block:'nearest'});toast('静音中，德语原文已展开。');return}
    return player.act('go')
   }
   if(id==='next'&&g.done==='won')return choose(g.day+1)
@@ -224,8 +245,14 @@ export function connect({get,next,render,begin}){
    if(!get().road)return
    const h=($('#dock').offsetHeight+12)+'px'
    if(document.body.style.getPropertyValue('--rest')!==h)document.body.style.setProperty('--rest',h)
+   $('#street').classList.add('measured')
   })
  }).observe($('#dock'))
+ // Closing a practice sheet can advance today's plan without changing the story.
+ $('#panel').addEventListener('close',()=>{
+  const g=get()
+  if(g.road&&g.done==='won'&&!$('#panel').open&&(p().minutes||$('#dock .proceeds .primary[data-act="r:plan"]')))end(g,$('#dock'))
+ })
  document.addEventListener('portrait',e=>face(e.detail,e.target))
  document.addEventListener('rideopen',e=>open(e.detail))
  return {initial,unpack,destroy,digest,show,points,chapter,open,action,tags,progress,forceClassic,interrupt}

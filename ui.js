@@ -31,4 +31,4 @@ export function close(){$('#panel').close()}
 $('#close').onclick=close
 $('#panel').onclose=()=>{if(!$('#panel').open){clean?.();clean=null}}
 $('#panel').onclick=e=>{if(e.target===$('#panel')&&e.offsetX<0)close()}
-export const planButton=p=>p.minutes?'<button class="light" data-hub="plan">查看今日安排</button>':''
+export const planButton=p=>p.minutes?'<button class="primary" data-hub="plan">查看今日安排</button>':''

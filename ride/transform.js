@@ -53,7 +53,7 @@ export function launch({p,d,back}){
    (line&&!match?help('你写的是　'+esc(line)):'')+
    '<article class="note2">'+clip(variant.line,'answer')+'<p>'+esc(t.hint)+'</p></article>'+
    help('看标出的部分。如果用了别的说法，只要意思清楚，先保留自己的表达。')+
-   row(btn('play','回到剧情','primary')+planButton(p)+btn('end','看笔记'))+book
+   row(planButton(p)+btn('play','回到剧情',p.minutes?'light':'primary')+btn('end','看笔记'))+book
   $('#panel').scrollTop=0
   root.querySelector('[data-build=play]').focus({preventScroll:true})
  }

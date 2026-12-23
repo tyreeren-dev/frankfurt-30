@@ -75,6 +75,12 @@ function chrome(){
  if(n)$('#nav [data-act=review]').insertAdjacentHTML('beforeend','<sup>'+n+'</sup>')
  }else $('#nav').insertAdjacentHTML('afterbegin',b('r:road','新主线','roadSwitch'))
  $('#hud').innerHTML='<div class="tag"><b>TAG '+pad(g.day)+'</b><i></i><div>'+info.location+'<small>'+info.place+'</small></div></div><button class="cash" data-act="bag" aria-label="打开背包"><span class="clock">'+icon('sun')+currentTime()+'</span><i></i>'+icon('bag')+money(2000-(!g.road&&g.day===1&&g.step>=4?info.r.price:0)-(g.coffee?230:0)-(g.spent||0))+'</button>'
+ if(g.road){
+  const short=['','中央车站','报到日','面包店','采购','找房','看房','搬家','新邻居','银行','寄包裹','网络','换车','看诊','药房','午饭','试衣间','会议室','休假单','德语课','放学','找小狗','天气','邀请','电影','找背包','周末','酒店','来访','面谈','市民节'][g.day]
+  const loc=$('#hud .tag>div')
+  loc.firstChild.remove()
+  loc.insertAdjacentHTML('afterbegin','<span class="longPlace">'+esc(info.location)+'</span><span class="shortPlace">'+esc(short)+'</span>')
+ }
  if(g.road&&g.done==='playing'){
   const day=$('#hud .tag b')
   day.outerHTML='<button class="waitTime" data-ga-action="wait" title="在原地等一分钟 · 不影响练习" aria-label="等一分钟"><b>TAG '+pad(g.day)+'</b><span class="watchTime">'+currentTime()+'</span></button>'

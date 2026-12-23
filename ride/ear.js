@@ -130,7 +130,7 @@ export function launch({d,mode,p,back}){
     return card('<b>'+esc(a.goal)+'　'+esc(a.answer)+'</b>'+small(esc(a.why)))
    }).join('')+
    small(next.length?'想换个场合，可以再选一组。完成过的条目会先放到以后。':'这组暂时练完。下次可以在 '+stamp(Math.min(...items.map(s=>s.due)))+' 再听。')+
-   row(b('exit','继续剧情','primary')+planButton(p)+b('desk','看其他场合')),()=>{})
+   row(planButton(p)+b('exit','继续剧情',p.minutes?'light':'primary')+b('desk','看其他场合')),()=>{})
  }
  function practice(el,turn){
   const replay=$('#ear [data-ear=own]')

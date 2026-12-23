@@ -143,7 +143,7 @@ export function launch({d,mode,p,back,exam}){
   start(part+1)
  }
  function endBar(){
-  return row(b('next',part===10?'回到本章':'下一项 · '+labels[part+1],'primary')+planButton(p)+b('overview','选题型')+b('return','结束练习','tiny'))
+  return row(planButton(p)+b('next',part===10?'回到本章':'下一项 · '+labels[part+1],p.minutes?'light':'primary')+b('overview','选题型')+b('return','结束练习','tiny'))
  }
  const footer=()=>row(b('overview','选题型','tiny')+b('return','回到剧情','tiny'))
  function start(i){

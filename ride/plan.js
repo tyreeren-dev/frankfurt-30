@@ -3,7 +3,7 @@
 import {fromExam} from '../exam/after.js'
 import {papers} from '../exam/papers.js'
 import {labels,sectionsByPart} from './bench.js'
-import {queue,clean,ruleName,tag} from './model.js'
+import {scheduledReview,clean,ruleName,tag} from './model.js'
 import {dueWords,trace,activeList,core} from './catalog.js'
 import {pairs,topics} from './phonics.js'
 
@@ -29,7 +29,8 @@ export function freshPart(p,unit,parts,now=Date.now(),allowOld=false){
  // A different chapter is a better test than pressing the same answer twice.
  const order=Array.from({length:6},(_,i)=>(i+unit)%6)
  const options=order.flatMap(u=>parts.map(part=>({unit:u,part,prev:log[u+'-'+part]})))
- const unseen=options.find(x=>!x.prev)
+ const counts=Object.values(log).reduce((a,v)=>{a[v.part]=(a[v.part]||0)+1;return a},{})
+ const unseen=options.filter(x=>!x.prev).sort((a,b)=>(counts[a.part]||0)-(counts[b.part]||0))[0]
  if(unseen||!allowOld)return unseen
  return options.filter(x=>now-x.prev.at>=dayMs).sort((x,y)=>x.prev.at-y.prev.at)[0]
 }
@@ -47,7 +48,14 @@ export function pickFor(p,g,exam,mute,now=Date.now()){
  if(g.done==='lost')return tip('back','去赶下一班','可以只练新的广播。刚才的车票还有效。','回车站')
  if(active&&g.step===0&&!Object.keys(p.done).length&&!p.recent.length&&!exam?.history?.some(x=>x.eligible))return mute&&g.day===1?
   tip('back','先读 Lea 的留言','静音练习会显示原文，之后开声音就能听新句子。','开始第一步'):continueStory
- const reviews=queue(p,now).filter(x=>!mute||!['listen','arrival'].includes(x.key))
+ const reviews=scheduledReview(p,mute,now)
+ const lastCheck=p.recent.filter(t=>t.source==='review').at(-1)
+ const lastStory=Math.max(0,...Object.values(p.done).map(t=>t.at||0))
+ const newPaper=exam?.history?.filter(x=>x.eligible).at(-1)
+ const examTime=exam?.first?.[newPaper?.id]?.finishedAt||0
+ // Even following just one suggestion per day must lead somewhere new.
+ if(continueStory&&lastCheck&&lastCheck.at>=lastStory&&lastStory<start&&examTime<=lastCheck.at)
+  return continueStory
  if(reviews.length&&!last.some(x=>x.source==='review')){
   const f=reviews[0]
   return tip('check','第 '+f.day+' 天 · '+ruleName(f.key),(f.weak?'上次这里用过帮助或没有答对。':'到了隔一段时间再验证的时候。')+'换个情境试一次，今天建议最多 '+Math.min(3,reviews.length)+' 项。','做一轮复习')
@@ -64,7 +72,7 @@ export function pickFor(p,g,exam,mute,now=Date.now()){
    return part(x,'上次有效首考里，'+titles[low]+'估分 '+lastExam.marks[low]+'/15，是得分较低的一项。先用未见的分项练习，留住整卷。')
  }
  const earHistory=p.earGym?.history||[]
- const audible=last.filter(x=>['arrival','listen'].includes(x.key)).at(-1)
+ const audible=last.filter(x=>x.mark!=='pass'&&['arrival','listen'].includes(x.key)).at(-1)
  const weakEar=audible&&!clean(audible.mark)
  if(weakEar&&!mute&&!earHistory.some(today)){
   const n=earForDay[audible.day-1]
@@ -76,7 +84,7 @@ export function pickFor(p,g,exam,mute,now=Date.now()){
   return tip('follow','试着接一句','你已经做完今天的事。让对方多问一句，先开口回答，再核对意思。','听一句接话')
  const lab=p.lab?.recent||[]
  const weak=lab.at(-1)
- if(weak&&(weak.help||weak.score<weak.max)&&tasks.length<2&&(!mute||[1,2].includes(sectionsByPart[weak.part]))){
+ if(weak&&lab.at(-2)?.part!==weak.part&&(weak.help||weak.score<weak.max)&&tasks.length<2&&(!mute||[1,2].includes(sectionsByPart[weak.part]))){
   const x=freshPart(p,(weak.unit+1)%6,[weak.part],now)
   if(x)return part(x,'刚练过的「'+labels[weak.part]+'」还需要确认。试一份材料不同、要求相同的新任务。')
  }

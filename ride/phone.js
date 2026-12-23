@@ -118,7 +118,7 @@ export function launch({d,p,mode,back}){
    hint(esc(score)+(wrong?'　你选了 '+esc(wrong):''))+
    '<article class="note2"><small>一种问法</small><strong lang="de">'+esc(r.t.answer)+'</strong><p lang="de" class="heardClue">'+esc(r.before)+'<mark>'+esc(r.key)+'</mark>'+esc(r.after)+'</p>'+
    '<small>'+esc(r.translation)+'</small><p>'+esc(r.why)+'</p>'+(cues?row(cues):'')+'</article>'+
-   row(b('exit','继续剧情','primary')+planButton(p)+b('album','来电簿')+b('map','本章行程','tiny'))+
+   row(planButton(p)+b('exit','继续剧情',p.minutes?'light':'primary')+b('album','来电簿')+b('map','本章行程','tiny'))+
    hint('已记到通勤包里的来电簿。复听不会改动结果。自评和听力记录分开保存，来电不占用模考。'),
    (id,el)=>{
     if(id==='mine')return speak(r.t.answer,0,.95,el)

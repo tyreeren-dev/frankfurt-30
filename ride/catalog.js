@@ -48,7 +48,50 @@ export const deck=day=>[...activeList[day-1],...core.filter(w=>w.day===day&&!w.a
 export const timeNames=['刚遇见','已看过','匹配过','隔日正确','多次正确']
 export const way={ear:'听词',meaning:'认读',active:'写词',sentence:'听例句',blank:'补全句子'}
 export const kind=card=>card.type==='goal'?card.name:card.type==='topic'?groups[card.topic].zh:card.active?'优先会说写':'先听读'
-export const dueWords=(p,now=Date.now())=>Object.entries(p.vocab).filter(([k,r])=>index[k]&&r.due<=now).sort(([,a],[,b])=>a.level-b.level||a.due-b.due).map(([k])=>index[k])
+// Quick self-checks never count as independent answers. Keep a single
+// sample of self-reported familiar terms in the ordinary queue each day.
+export function scanSet(p,day,active){
+ const list=deck(day).filter(w=>w.active===active)
+ const waiting=list.filter(w=>!p.vocab[w.id])
+ return {n:list.length,seen:list.length-waiting.length,waiting,group:waiting.slice(0,5)}
+}
+export function screenWord(p,w,keep,now=Date.now()){
+ if(p.vocab[w.id])return false
+ p.vocab[w.id]={seen:1,level:1,interval:0,mode:'scan',out:keep?'turn':'known',last:now,
+   checked:now,due:now+(keep?6:48)*3600000}
+ return true
+}
+export function dueWords(p,now=Date.now()){
+ const midnight=new Date(now).setHours(0,0,0,0)
+ const pending=Object.entries(p.vocab).filter(([k,r])=>index[k]&&r.due<=now)
+ const sample=r=>r.mode==='scan'&&r.out==='known'
+ const tested=Object.values(p.vocab).some(r=>r.sampled>=midnight&&r.sampled<=now)
+ const queue=pending.filter(([,r])=>!sample(r)).sort(([,a],[,b])=>a.level-b.level||a.due-b.due)
+ if(!tested){
+  const spot=pending.filter(([,r])=>sample(r)).sort(([,a],[,b])=>a.due-b.due)[0]
+  if(spot)queue.splice(1,0,spot)
+ }
+ return queue.map(([k])=>index[k])
+}
+// This is only the automatic short round. A learner can still explicitly
+// request just the queue, just new terms or a particular practice mode.
+export function dailyCards(p,day,now=Date.now()){
+ const midnight=new Date(now).setHours(0,0,0,0)
+ const due=dueWords(p,now).filter(w=>p.vocab[w.id].last<midnight)
+ const unseen=w=>!p.vocab[w.id]
+ const anchors=activeList[day-1].filter(unseen)
+ const backlog=activeList.flatMap((row,i)=>i+1!==day&&p.done[i+1]?row.filter(unseen):[])
+ const fresh=[...anchors,...backlog,...deck(day).filter(w=>!w.active&&unseen(w))]
+ const slots=due.some(w=>p.vocab[w.id].level<=1)?3:2
+ const count=Math.min(due.length,Math.max(slots,5-fresh.length))
+ const old=due.slice(0,count),next=fresh.slice(0,5-count)
+ const out=[]
+ while(old.length||next.length){
+  if(old.length)out.push(old.shift())
+  if(next.length)out.push(next.shift())
+ }
+ return out
+}
 export function trace(cards,p){
  return {n:cards.length,seen:cards.filter(w=>p.vocab[w.id]).length,heard:cards.filter(w=>p.vocab[w.id]?.ear).length,independent:cards.filter(w=>p.vocab[w.id]?.level>=2).length,
  applied:cards.filter(w=>p.vocab[w.id]?.applied).length,written:cards.filter(w=>p.vocab[w.id]?.active||p.vocab[w.id]?.wrote).length,stable:cards.filter(w=>p.vocab[w.id]?.level>=3).length}
@@ -56,6 +99,7 @@ export function trace(cards,p){
 const time=3600000
 export function record(w,p,mode,out,now=Date.now()){
  const r=p.vocab[w.id]??={seen:0,level:0,interval:0}
+ if(r.mode==='scan'&&r.out==='known')r.sampled=now
  r.seen++;r.mode=mode;r.out=out;r.last=now
  const right=out==='right', familiar=out==='known'
  if(w.type==='word'){

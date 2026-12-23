@@ -133,14 +133,16 @@ export function world(get,move){
   paintPending=true
   queueMicrotask(()=>{
    paintPending=false
+   boards.refresh()
    if(canvas.isConnected&&canvas.clientWidth&&canvas.clientHeight)frame(performance.now(),true)
   })
  }
  document.addEventListener('characteraction',e=>{
+  if(get().road)street.classList.add('cameraOn')
   smallTalk=null
   const id=String(e.detail)
   if(/^(go|clip|slow|mic|myVoice|hearModel)/.test(id))reaction(id,'react','phone')
-  else if(id.startsWith('pick-')||id.startsWith('coin-'))reaction(id,'work','bag')
+  else if(id.startsWith('pick-')||id.startsWith('match-')||id.startsWith('coin-'))reaction(id,'work','bag')
   else if(id.startsWith('tile-')||id==='submit'||id.startsWith('choose-'))reaction(id,'work',get().day===1?'ticket':'letter')
   else reaction(id,'react')
   paintReaction()
@@ -209,7 +211,13 @@ export function world(get,move){
  function frame(t,immediate=false){
  if(!immediate)requestAnimationFrame(frame)
  const g=get(),dt=immediate?0:Math.min(48,t-last)
- if(!immediate){if(dt<30&&!reduced)return;last=t}
+ if(!immediate){
+  // A study page can stay open for minutes. Avoid repainting the city
+  // underneath it. Keep direct reactions and resizing synchronous.
+  if($('dialog').open){bubble.hidden=true;return}
+  if(t-last<(reduced?100:30))return
+  last=t
+ }
  if(scene!==g.scene){scene=g.scene;speakingUntil=0;signal=null;land.style.backgroundImage='url(art/'+(scene===0?'bahnhof':scene<=4?'city':'town')+'.png)';land.style.backgroundSize=scene?'200% 200%':'100% 100%';land.style.backgroundPosition=scene?((scene-1)%2*100)+'% '+(Math.floor((scene-1)%4/2)*100)+'%':'center'}
  if(g.road&&g.day===1&&g.done!=='playing'){
   sample=ending(canvas,ctx,g,t,zone,reduced,revision,signal?.id)
@@ -259,7 +267,7 @@ export function world(get,move){
   const height=Math.round(size)*33*h/540
   actors.push({id:user?'traveller':partner?'partner':'local-'+who,who,bob,ground:py,facing,role:user?'player':'npc',x:px*w/960+camera.left,y:py*h/540-height+camera.top,height,state:pose,revision:responding?signal.rev:revision,action:responding?signal.id:''})
  })
- if(g.road&&g.day===1)boards.paint(g,zone,t,reduced)
+ if(g.road)boards.paint(g,zone,t,reduced)
  sample={actors,width:canvas.clientWidth,height:canvas.clientHeight,fieldHeight:h,top:camera.top,depth:{mode:'layered',origin:{x:w*.5,y:h*.8},across:{x:w*.6,y:h*.8},away:{x:w*.5,y:h*.71},raised:{x:w*.5,y:h*.63}}}
  positionBubble(t)
  const a=x*960*zone,b=y*540-118*scale+Math.sin(tt/230)*3

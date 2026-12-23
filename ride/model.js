@@ -13,9 +13,9 @@ export const dateMs=86400000
 export const int2=n=>String(n).padStart(2,'0')
 export const tag=day=>day===1?'中央车站':episodes[day-2].title
 export const badges={audio:'裸听',read:'独立阅读',written:'自主造句',mic:'录音自评',micHelp:'录音 · 有提示',part:'分段听',slow:'慢速听',oral:'开口自评',oralHelp:'自评 · 有提示',asr:'转写核对',early:'提前作答',quiet:'看字幕',build:'借助词块',help:'有提示',model:'看过示范',miss:'待巩固',pass:'暂时跳过'}
-export const formatNames={ticket:'选终点',platform:'找站台',digits:'填号码',clock:'设提醒',price:'付现金',basket:'装清单',walk:'走路线',order:'排顺序'}
+export const formatNames={ticket:'选终点',platform:'找站台',digits:'填号码',clock:'设提醒',price:'付现金',basket:'选物品',walk:'走路线',order:'排顺序'}
 export const pacing={auto:'随表现调整',guide:'多给提示',rush:'少给提示'}
-export const stepTitle=t=>t.kind==='hear'?formatNames[t.format]:t.kind==='job'?'换位判断':t.kind==='move'?'换个场合':t.kind==='reply'?'回应对方':'开口表达'
+export const stepTitle=t=>t.kind==='hear'?(t.errand?.[0]||formatNames[t.format]):t.kind==='job'?'换位判断':t.kind==='move'?'换个场合':t.kind==='reply'?'回应对方':'开口表达'
 export const ruleName=k=>({listen:'听懂指令',arrival:'辨认去向',talk:'主动表达',reply:'即时回应',job:'读懂意图'})[k]
 export function setup(db) {
  const ledger=db.progress2??={pace:'auto',score:0,recent:[],skills:{},done:{},logs:{},work:{},vocab:{},tools:{}}
@@ -162,9 +162,18 @@ export function markEvidence(p,day,key,t,s,mark,now=Date.now()){
  rec.lastIndex=s.index
  rec.mode=mark
  rec.lastKind=t.kind
- rec.focus=s.focusTag||''
+ if(mark!=='pass')rec.focus=s.focusTag||''
  rec.signature=signature
  rec.previous=[...(rec.previous||[]),signature].slice(-3)
+ p.recent.push({day,key,mark,at:now,tries:s.tries||0,source:s.source||'story'})
+ p.recent=p.recent.slice(-80)
+ rec.atDay=Object.keys(p.done).length
+ // A deferral in a side activity tells us nothing about the learner's
+ // listening, reading or speaking. Keep their earlier evidence and pace.
+ if(mark==='pass'&&!s.tries){
+  rec.due=Math.max(rec.due||0,now+6*3600000)
+  return rec
+ }
  if(independent){
   rec.right++
   if(!prev||later){
@@ -173,7 +182,7 @@ export function markEvidence(p,day,key,t,s,mark,now=Date.now()){
    rec.level=later?Math.min(4,Math.max(3,rec.level+1)):2
    rec.interval=later?Math.min(3,(rec.interval||0)+1):0
   }
- }else if(s.tries||['pass','miss'].includes(mark)){
+ }else if(s.tries||mark==='miss'){
   rec.fails++
   rec.level=1
   rec.interval=0
@@ -192,18 +201,29 @@ export function markEvidence(p,day,key,t,s,mark,now=Date.now()){
  if(!rec.due||weak||independent&&(!prev||later)||spoken&&(!voice||voiceLater))rec.due=next
  else if(rec.due<=now)rec.due=now+dateMs
  rec.weak=weak
- rec.atDay=Object.keys(p.done).length
- p.recent.push({day,key,mark,at:now,tries:s.tries||0,source:s.source||'story'})
- p.recent=p.recent.slice(-80)
  const unit=areaOf(key)
  const record=p.by??={H:0,R:0,P:0}
- const delta=independent?2:spoken?1:s.tries||mark==='miss'||mark==='pass'?-3:
+ const delta=independent?2:spoken?1:s.tries||mark==='miss'?-3:
   ['model','help','build','slow','part'].includes(mark)?(s.speed===0?1:-1):0
  record[unit]=Math.min(5,Math.max(-3,(record[unit]||0)+delta))
  return rec
 }
 export function queue(p,now=Date.now()){
  return Object.values(p.skills).filter(r=>r.due<=now).sort((a,b)=>Number(b.weak)-Number(a.weak)||a.due-b.due)
+}
+// A recommendation is one short set. Leave the complete list available under 复习.
+// Give listening and production a turn even with a backlog of reading errors.
+export function scheduledReview(p,mute,now=Date.now()){
+ const midnight=new Date(now).setHours(0,0,0,0)
+ const due=queue(p,now).filter(r=>r.last<midnight&&(!mute||areaOf(r.key)!=='H'))
+ const batch=[]
+ const take=r=>{if(r&&batch.length<3&&!batch.includes(r))batch.push(r)}
+ take(due[0])
+ for(const area of ['H','P','R'])if(!batch.some(t=>areaOf(t.key)===area)){
+  take(due.find(t=>areaOf(t.key)===area))
+ }
+ for(const r of due)take(r)
+ return batch
 }
 export function recap(p,day,key,cycle=0){
  const rec=p.skills[day+':'+key],seen=rec?.seen||0

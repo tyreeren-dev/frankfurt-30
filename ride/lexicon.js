@@ -1,4 +1,4 @@
-import {core,blocks,goals,activeList,deck,dueWords,trace,record,quiz,inSentence,spelling,starter,kind,way} from './catalog.js'
+import {core,blocks,goals,activeList,deck,dueWords,dailyCards,trace,record,quiz,inSentence,spelling,starter,kind,way} from './catalog.js'
 import {lookup} from './lookup.js'
 import {plans} from './curriculum.js'
 import {groups} from '../words.js'
@@ -24,9 +24,10 @@ export function launch({d,p,back,mode:initial}){
   root.onclick=e=>{const el=e.target.closest('button[data-lex]');if(!el||!root.contains(el))return;e.stopPropagation();onClick(el.dataset.lex,el)}
  }
  const options=()=>({focus:deck(d),daily:core.filter(w=>w.day===d),production:activeList.flat(),words:core,topics:blocks[topic],skills:goals.filter(w=>w.day===d),goals,due:dueWords(p)})
- const names={focus:'今日日常用语',daily:'今日词卡',production:'先会说写',words:'所有基础词',topics:'专题',skills:'今天的考点',goals:'所有考点',due:'到期的卡'}
+ const names={mix:'今天的词汇',focus:'今日日常用语',daily:'今日词卡',production:'先会说写',words:'所有基础词',topics:'专题',skills:'今天的考点',goals:'所有考点',due:'到期的卡'}
  const canUse=w=>mode==='blank'?!!w.active:mode!=='sentence'||w.example
  function listing(k){
+  if(k==='mix')return dailyCards(p,d)
   const list=options()[k].filter(canUse)
   const any=k==='due'||mode!=='mix'
   const needs=w=>!p.vocab[w.id]||p.vocab[w.id].due<=Date.now()
@@ -48,7 +49,7 @@ export function launch({d,p,back,mode:initial}){
    '<div class="rideMeta"><span>自动跳过已练过的卡</span></div><h3>先练 5 张，随时能回来</h3>'+
    small('默认先辨认意思。连续认出两张不同的卡，或剧情里已经能自己表达，就试着写常用词。熟词可以跳过，错词本轮不重出。')+
    (agenda.length?row(b('run:due','到期 '+agenda.length+' 张 · 从这里开始','primary')):'')+
-   line('focus')+
+   line('focus')+row(b('scan','词汇快检 · 只挑没想起的词','light'))+
    '<details><summary>换练法 · '+({mix:'按需混合',write:'回想拼写',read:'看懂德语',hear:'听懂意思',sentence:'听例句',blank:'补全句子'})[mode]+'</summary>'+
    row([['mix','按需混合'],['write','回想拼写'],['read','看懂德语'],['hear','听懂意思'],['sentence','听例句'],['blank','补全句子']].map(([k,label])=>b('mode:'+k,label,'light '+chosen(k,mode))).join(''))+
    small('补全句子练 330 个优先词。词典形写对后，自动模式下次复习会给新句子。指定练法优先出没做过的卡。静音时听力会自动改为认读。')+'</details>'+
@@ -62,6 +63,7 @@ export function launch({d,p,back,mode:initial}){
     const [key,param]=id.split(':')
     if(key==='mode'){mode=param;return desk()}
     if(key==='run')return start(param)
+    if(key==='scan')return back('scan-'+d)
     if(key==='note')return back('note-'+d)
     if(key==='library')return back('library')
     if(key==='rev')return back('review')
@@ -155,9 +157,9 @@ export function launch({d,p,back,mode:initial}){
   stage('这一小轮结束了','<h3>独立匹配 '+n+'　·　先跳过 '+a+'</h3>'+
    small('自认熟悉的词以后会抽查。需要帮助的卡约 6 小时后再练。')+
    outcomes.map(({w,out})=>'<div class="vWord"><b lang="de">'+esc(w.de)+'</b><span>'+result[out]+'</span></div>').join('')+
-   row(b('game','接着玩','primary')+planButton(p)+b('desk','看其他练习')+(listing(cat).length&&mode==='mix'?b('more','再练一小轮','tiny'):'')),
+   row(planButton(p)+b('game','接着玩',p.minutes?'light':'primary')+b('desk','看其他练习')+(cat!=='mix'&&listing(cat).length&&mode==='mix'?b('more','再练一小轮','tiny'):'')),
    id=>id==='game'?back('back'):id==='more'?start(cat):desk())
  }
- if(initial==='due'||initial==='focus')start(initial)
+ if(initial==='due'||initial==='focus'||initial==='mix')start(initial)
  else desk()
 }

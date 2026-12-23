@@ -7,7 +7,7 @@ import {review,library} from '../study.js'
 import {home} from '../home.js'
 import {exam} from '../course.js'
 import {session,readable} from './play.js'
-import {tag,queue,clean,recap,pacing,markEvidence,ruleName,badges,int2} from './model.js'
+import {tag,queue,scheduledReview,clean,recap,pacing,markEvidence,ruleName,badges,int2} from './model.js'
 import {chat} from './neighbors.js'
 import {lookup} from './lookup.js'
 import {stages,plans,chapters,sources,topics,readingPath} from './curriculum.js'
@@ -133,7 +133,7 @@ export function hub({get,p,choose,open}){
    const phrases=audible?bt('line-'+i,icon('play')+'整句','tiny')+
      audible.keys.map(j=>bt('line-'+i+'-'+j,icon('play')+(audible.keys.length===1?'关键处':'第 '+(j+1)+' 段'),'tiny')).join(''):
      a.spoken?bt('line-'+i,icon('play')+'听一种说法','tiny'):''
-   return card(head(ruleName(a.key)+' · '+badges[a.mark],a.goal)+(a.spoken?'参考说法　':'')+'<b lang="de">'+esc(a.answer)+'</b>'+signal+
+   return card(head(ruleName(a.key)+' · '+badges[a.mark],a.goal)+(a.spoken?'参考说法　':'')+'<b lang="de">'+esc(a.answer)+'</b>'+(a.reading?'　<span lang="de">'+esc(a.reading)+'</span>':'')+signal+
      (!db.mute&&phrases?row(phrases):'')+
      '<p>'+(a.focus?'<b>'+esc(a.focus)+'</b> · ':'')+esc(a.hint)+'</p>')
   })
@@ -162,7 +162,7 @@ export function hub({get,p,choose,open}){
   toHub('复习 · 换个场景',head('新主线 · '+all.length+' 个练过的目标',free?'现在没有到期的任务':due.length+' 项到期，先练 '+Math.min(3,due.length)+' 项')+
    small(free?'今天可以往前走。想再练手，就用一句话应付新情况。':'先练上次用过帮助的地方。一轮最多 3 题，同一题不会反复出现。')+
    row((free?bt('back','继续剧情','primary')+bt('transfer','换句话说'):bt('due','开始这一轮','primary')+bt('back','继续剧情'))+bt('pack','复习词汇')+bt('plan','我的 A1'))+
-   '<div class="rStats">'+status+'</div>'+small('分母是练过的目标。独立表示最近能靠自己完成。隔日至少相隔 20 小时，在不同材料上再次独立完成。最近 '+log.recent.length+' 次里，录音、自评或转写 '+own+' 次。')+
+   '<div class="rStats">'+status+'</div>'+small('分母是练过的目标。独立表示曾靠自己完成，主动跳过不会抹去已有记录。隔日至少相隔 20 小时，在不同材料上再次独立完成。最近 '+log.recent.length+' 次里，录音、自评或转写 '+own+' 次。')+
    '<details '+(due.length?'open':'')+'><summary>下次练什么</summary>'+(all.length?'<ul class="agenda">'+outcome+'</ul>':small('先完成任一剧情任务。'))+'</details>'+
    '<details><summary>怎么安排复习</summary>'+small('需要帮助时，约 6 小时后安排新情境。独立完成后通常隔 1、3、7、14 天再遇见。先独自开口再自评，也按此间隔另记，不算客观得分。刷同一道题不会升级。多次正常语速重听可以计听懂，开原文和慢放另记。')+'</details>'+
    row(bt('legacy','原版与手册错题 · '+db.mistakes.length,'tiny')+bt('tools','随身笔记','tiny')+bt('bench','考场练习','tiny')))
@@ -174,7 +174,7 @@ export function hub({get,p,choose,open}){
    if(!next){return toHub('练到这里就好','<h3>本轮 '+i+' 项，独立完成 '+results.filter(x=>clean(x.mark)).length+' 项</h3>'+
     results.map((z,i)=>card('<b>'+esc(z.goal)+'</b><p>'+(z.spoken?'参考说法　':'')+esc(z.answer)+'</p>'+small(badges[z.mark]+' · '+esc(z.hint))+
      (z.passenger&&!db.mute?row(bt('passenger-'+i,icon('sound')+'听乘客怎么说')):''))).join('')+
-    row(bt('back','回到剧情','primary')+planButton(p())+bt('return','返回'+(back==='review'?'复习':'笔记'))))}
+    row(planButton(p())+bt('back','回到剧情',p().minutes?'light':'primary')+bt('return','返回'+(back==='review'?'复习':'笔记'))))}
    const {day,key,t,s}=next
    s.source=back==='review'?'review':'optional'
    let controller
@@ -197,7 +197,7 @@ export function hub({get,p,choose,open}){
   play([{day:d,key,t,s:{key,index:t.passenger?0:ix,tries:0,speed:1}}],'tools')
  }
  function upcoming(recommend=false){
-  const list=queue(p()).filter(x=>!recommend||!db.mute||!['listen','arrival'].includes(x.key)),batch=[]
+  const list=recommend?scheduledReview(p(),db.mute):queue(p()),batch=[]
   for(const r of list){
    const same=batch.find(s=>s.key===r.key&&s.day===r.day)
    if(!same)batch.push({day:r.day,key:r.key,...recap(p(),r.day,r.key,batch.length)})
@@ -255,6 +255,8 @@ export function hub({get,p,choose,open}){
    case 'minutes':
     if([0,5,15,30].includes(i)){p().minutes=i;save();return load('passport',get().day,get())}
     return
+   case 'scan':return load('scan',dayOf(i))
+   case 'mix':return load('lexicon',dayOf(i),'mix')
    case 'fresh':return load('lexicon',dayOf(i),'focus')
    case 'change':return load('transform',dayOf(i))
    case 'pattern':return load('transform',current())
@@ -273,7 +275,7 @@ export function hub({get,p,choose,open}){
  async function load(which,d,mode){
   const id=++nick,wasOpen=$('#panel').open,scene=get(),step=scene.step,status=scene.done
   try{
-   const module=which==='phone'?await import('./phone.js'):which==='transform'?await import('./transform.js'):which==='passport'?await import('./passport.js'):which==='training'?await import('./training.js'):which==='ear'?await import('./ear.js'):await import('./lexicon.js')
+   const module=which==='scan'?await import('./scan.js'):which==='phone'?await import('./phone.js'):which==='transform'?await import('./transform.js'):which==='passport'?await import('./passport.js'):which==='training'?await import('./training.js'):which==='ear'?await import('./ear.js'):await import('./lexicon.js')
    if(id===nick&&wasOpen===$('#panel').open&&get()===scene&&scene.done===status&&scene.step===step)module.launch({d,mode,p:p(),back:send,exam})
   }catch(e){
    console.error(e);toast('这部分暂时无法加载，请检查网络后再试。')

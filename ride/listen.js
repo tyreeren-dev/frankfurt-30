@@ -59,6 +59,16 @@ const hints={
  26:'erst 或 zuerst 是第一站，danach 接下一站，Ziel 是终点。',28:'按提到的人依次摆好饮料。听到 keinen 先别倒，等对方说真正想喝的。',
  29:'输入面谈时间。vor 是差，nach 是过，别把提前到场的时间当成面谈时间。',30:'听清直走、左转、右转的顺序。nicht 后的方向要排除。'
 }
+// Name what actually happens to the things the player selects.
+const errand={
+ 2:['收拾工位','装进包里','工作包已装好'],4:['买菜','装进购物袋','已放入购物袋'],
+ 5:['核对房租','记下月租','含杂费月租'],6:['看房','按顺序参观','看房路线'],7:['搬家','告诉师傅','送货顺序'],
+ 9:['找柜台','去这个柜台','已找到柜台'],10:['寄包裹','写上邮编','已写好邮编'],
+ 15:['帮忙点单','下单','点好了'],16:['试衣间','拿这件','已取出夹克'],17:['找会议室','去开会','会议室'],
+ 18:['排班','记入日历','已记下日期'],20:['整理书包','装进书包','书包已收好'],21:['找小狗','就是这只','找到小狗了'],
+ 22:['公园晨跑','准备出门','出门带上'],23:['布置餐桌','端上桌','已摆上桌'],25:['失物招领','核对完毕','找到的物品'],
+ 26:['列车路线','按这条线走','途经车站'],27:['领房卡','取房卡','房间号'],28:['帮忙倒饮料','按顺序倒','已倒好饮料']
+}
 export function listening(day,index=0,seed=0){
  const n=index%4
  if(day===1){
@@ -66,7 +76,7 @@ export function listening(day,index=0,seed=0){
   // A simple and a changed announcement for the same service must agree.
   const v=n%2?track:tracks.find(k=>k!==old&&k!==track),no=old
   const de=['Der Zug fährt heute von Gleis '+nums[v]+' ab.','Bitte gehen Sie zu Gleis '+nums[v]+'.','Nicht Gleis '+nums[no]+', sondern Gleis '+nums[v]+'!','Heute von Gleis '+nums[v]+', nicht von Gleis '+nums[no]+'.'][n]
-  return {kind:'hear',format:'platform',name:'广播',who:2,excluded:n>=2?String(no):'',goal:n<2?'听站台号，走到正确的站台。':'临时变更！听清哪个站台还有效。',de,v:1,zh:'去'+cityNames[city]+'的车从 '+v+' 号站台出发。',pool:['4','6','8'],dict:{4:'vier',6:'sechs',8:'acht'},answer:String(v),tip:n<2?'听到 Gleis 就等一个数字。vier 是 4，sechs 是 6，acht 是 8。':'nicht 后的号码要排除。听到 sondern，就留心后面的新站台。'}
+  return {kind:'hear',format:'platform',name:'广播',who:2,excluded:n>=2?String(no):'',goal:n<2?'听站台号，走到正确的站台。':'临时变更！听清哪个站台还有效。',de,v:1,zh:'去'+cityNames[city]+'的车从 '+v+' 号站台出发。',pool:['4','6','8'],dict:{4:'vier',6:'sechs',8:'acht'},answer:String(v),tip:n<2?'听到 Gleis 就等一个数字。vier 是 4，sechs 是 6，acht 是 8。':n===2?'nicht 表示否定。划掉那一站，sondern 后才是新站台。':'听到 nicht von Gleis，就排除后面的号码。再确认哪个站台还有效。'}
  }
  const e=episodes[day-2]
  const [legend,za,zb,dc,zc,ac,dd,zd,ad]=rows[day-2]
@@ -74,7 +84,7 @@ export function listening(day,index=0,seed=0){
  const format=({'#':'digits','€':'price','@':'clock','>':legend.includes('↑')?'walk':'order'})[prefix]||'basket'
  const dict=Object.fromEntries(legend?legend.split('/').map(x=>x.split(' ')):[])
  const pool=Object.keys(dict)
- return {kind:'hear',format,name:e.name,who:e.who,v:e.v,goal:({3:'只付小圆面包的钱。',7:'按提到家具的先后，给搬家师傅排好收货房间。',8:'只记到访时间。用 24 小时制设提醒。',10:'把 Ben 说的邮编写到包裹上。',14:'购买小体温计，付今天的价钱。',16:'听清要的颜色和尺码，取出这件夹克。',17:'核对会议通知，输入要去的房间号。',28:'按先后顺序摆出三杯实际要喝的饮料。',29:'只记面谈开始时间。用 24 小时制。'})[day]||e.task,tip:hints[day]||plans[day-1].tip,
+ return {kind:'hear',day,errand:errand[day],format,name:e.name,who:e.who,v:e.v,goal:({3:'只付小圆面包的钱。',7:'按提到家具的先后，给搬家师傅排好收货房间。',8:'只记到访时间。用 24 小时制设提醒。',10:'把 Ben 说的邮编写到包裹上。',14:'购买小体温计，付今天的价钱。',16:'听清要的颜色和尺码，取出这件夹克。',17:'核对会议通知，输入要去的房间号。',28:'按先后顺序摆出三杯实际要喝的饮料。',29:'只记面谈开始时间。用 24 小时制。'})[day]||e.task,tip:hints[day]||plans[day-1].tip,
  de:[...e.lines,dc,dd][n],zh:[za,zb,zc,zd][n],answer:format==='basket'?raw:raw.slice(1),pool,dict}
 }
 
@@ -134,14 +144,32 @@ export function hearingMiss(t,value,focus='听清条件'){
    if(hh>23||mm>59)return fix('时间写法','小时从 00 到 23，分钟从 00 到 59。')
    if(Math.abs(hh-h)===12)return fix('上午或下午','核对上午还是下午。这里用 24 小时制。')
    if(/\bhalb\b/i.test(t.de)&&m===30&&hh===h+1)return fix('半点','halb 后面说的是下一个整点。小时往前退一格。')
+   if(m===45&&hh===h+1&&/Viertel vor/.test(t.de))return fix('差一刻','Viertel vor 是差一刻。例如 Viertel vor acht 是 7:45，小时要退一格。')
+   if(m===15&&mm===45&&/Viertel nach/.test(t.de))return fix('过一刻','Viertel nach 是过了一刻，把 15 分钟加在听到的钟点上。')
+   if(t.day===29&&hh===8&&mm===45&&goal==='08:50')return fix('时间用途','提前五分钟是到场时间。这里要登记面谈开始的时刻。')
    if(hh===h)return fix('分钟','小时对了。再找分钟，vor 往前减，nach 往后加。')
    return fix(focus,'再核对小时，注意说的是原来的时间，还是最后约好的时间。')
   }
   case 'digits':
    if(pick.length!==goal.length)return fix(focus,'这里需要 '+goal.length+' 位数字。逐位数一下，零也要填。')
+   if(t.day===10){
+    const at=[...goal].findIndex((c,i)=>c!==pick[i])
+    return fix('邮编顺序','从第 '+(at+1)+' 位开始核对，再听数字这一段。每个 null 都要占一格。')
+   }
+   if(goal.slice(-2)===pick.slice(-2).split('').reverse().join('')&&goal.slice(0,-2)===pick.slice(0,-2)&&/und/.test(t.de)&&+goal.slice(-2)>20&&+goal%10)
+    return fix('数字顺序','再核对末两位。听到个位 + und + 整十，写的时候十位在前。')
    return fix(focus,'数字位数对了。先找要填哪种号码，再核对顺序。')
   case 'basket':{
-   const bad=pick.split('+').filter(w=>!goal.split('+').includes(w)).length
+   const required=goal.split('+')
+   const missing=required.filter(w=>!pick.split('+').includes(w))
+   const bad=missing.length
+   if(t.day===21&&bad===1)return ['klein','groß'].includes(missing[0])?
+    fix('大小','毛色对了。再分清 klein 和 groß，注意前面有没有 nicht。'):
+    fix('毛色','大小对了。只听毛色，别把名字当颜色。')
+   if(t.day===16&&bad===1)return /^\d/.test(missing[0])?
+    fix('尺码','颜色对了。找 Größe 后的数，听到 und 才要把个位和十位换顺序。'):
+    fix('颜色','尺码对了。找对方实际想要的颜色。说 zu klein 的那件不要。')
+   if(t.day===18&&bad===1)return fix('日期','只要换掉一天。找和 frei 或 in Ordnung 连在一起的两天。')
    return fix(focus,'有 '+bad+' 项不符。再点一次就能取消，保留听对的部分。')
   }
   default:return fix(focus,t.tip)

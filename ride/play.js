@@ -4,6 +4,7 @@ import {db,save} from '../store.js'
 import {int2,judge,choices,feedback,buildTiles,stepTitle} from './model.js'
 import {hearingMiss,directions,waypoints} from './listen.js'
 import {keyParts} from './speechkit.js'
+import {scenePairs} from './matches.js'
 import {repair,wrongDestination} from './repair.js'
 import {plans} from './curriculum.js'
 
@@ -18,7 +19,7 @@ export function readable(t){
 }
 export function resultText(t){
  if(t.kind==='job')return t.explain
- if(t.kind==='hear')return fx[t.format]+' · '+readable(t)
+ if(t.kind==='hear')return (t.errand?.[2]||fx[t.format])+' · '+readable(t)
  return t.answer
 }
 function routeMap(list){
@@ -38,6 +39,7 @@ const cleanText=t=>t.replace(/[^0-9]/g,'')
 const ctrl=(s,i)=>s.started||i>0||db.mute||s.text
 // All user inputs are escaped, never used as selectors or speech requests.
 export function session({root,t,s,seed,day,step=0,count=1,lead='',confirmed='',guided=false,practice=false,finish,report,active=()=>true}){
+ let drawn=false
  let dead=false,self='',recorded=false,asrBusy=false,run=0,error='',tipTimer
  const find=sel=>root.querySelector(sel)
  const on=()=>!dead&&root.isConnected&&active()
@@ -52,6 +54,7 @@ export function session({root,t,s,seed,day,step=0,count=1,lead='',confirmed='',g
  }
  const pick=choices(t,seed+day*23+step*111)
  const tiles=talk?buildTiles(t,seed+step):[]
+ const combos=practice?[]:scenePairs(day,t,seed)
  const coach=s.speed===0
  const early=day<=3&&!practice&&s.speed<2
  const rail=t.format==='ticket'||t.format==='platform'
@@ -95,14 +98,14 @@ export function session({root,t,s,seed,day,step=0,count=1,lead='',confirmed='',g
   if(digit){
    const clock=format==='clock'
    return '<div class="numberTask">'+(clock?clockDial(cleanText(s.value||'')):'')+
-    '<label>'+(clock?'24 小时制 · 例如 0930':t.answer.length===5?'Postleitzahl · 5 位邮编':day===5?'Warmmiete · 整欧元':day===9?'Schalter · 柜台号':'Raum · 房间号')+
-    '<input class="field deskNumber" data-code inputmode="numeric" maxlength="'+(clock?5:6)+'" placeholder="'+(clock?'HH:MM':'输入数字')+'" autocomplete="off" value="'+esc(s.value||'')+'"></label>'+btn('submit',labelAction[format]+icon('next'),'primary')+'</div>'
+    '<label>'+(clock?'24 小时制 · 例如 0930':t.answer.length===5?'Postleitzahl · 5 位邮编':day===5?'Warmmiete · 整欧元':day===9?'Schalter · 柜台号':day===27?'Zimmer · 房间号':'Raum · 房间号')+
+    '<input class="field deskNumber" data-code inputmode="numeric" maxlength="'+(clock?5:6)+'" placeholder="'+(clock?'HH:MM':'输入数字')+'" autocomplete="off" value="'+esc(s.value||'')+'"></label>'+btn('submit',(t.errand?.[1]||labelAction[format])+icon('next'),'primary')+'</div>'
   }
-  if(format==='price')return '<div class="cashier"><div class="coinList">'+coins.map((n,i)=>btn('coin-'+i,abbr(n),n===500?'noteFive':'cashCoin')).join('')+'</div><div class="checkout">'+tool('undo','撤回')+btn('submit','付 '+money(payment()),'primary')+'</div></div>'
+  if(format==='price')return '<div class="cashier"><div class="coinList">'+coins.map((n,i)=>btn('coin-'+i,abbr(n),n===500?'noteFive':'cashCoin',practice?'':'data-value="'+n+'"')).join('')+'</div><div class="checkout">'+tool('undo','撤回')+btn('submit','付 '+money(payment()),'primary')+'</div></div>'
   const list=s.picked||[],steps=t.answer.split('+').length,walking=format==='walk'
   return '<div class="shelf '+(walking?'walking':'')+'">'+(walking?routeMap(list):'')+'<div><div class="pack">'+Array.from({length:steps},(_,i)=>'<span class="packPlace '+(list[i]?'full':'')+'">'+esc(list[i]||(format==='basket'?'＋':i+1))+'</span>').join('')+tool('undo','撤回')+'</div>'+
-    '<div class="merch">'+pick.map((w,i)=>btn('pick-'+i,'<span lang="de">'+esc(w)+'</span>'+(early||s.clue||coach||walking?'<small>'+esc(t.dict[w])+'</small>':''),'item '+(list.includes(w)?'reserved':''),'aria-pressed="'+list.includes(w)+'"')).join('')+
-    btn('submit',labelAction[format],'primary')+'</div></div></div>'
+    '<div class="merch">'+pick.map((w,i)=>btn('pick-'+i,'<span lang="de">'+esc(w)+'</span>'+(early||s.clue||coach||walking?'<small>'+esc(t.dict[w])+'</small>':''),'item '+(list.includes(w)?'reserved':''),'aria-pressed="'+list.includes(w)+'"'+(practice?'':' data-object="'+esc(w)+'"'))).join('')+
+    btn('submit',t.errand?.[1]||labelAction[format],'primary')+'</div></div></div>'
  }
  const payment=()=>(s.cash||[]).reduce((x,y)=>x+y,0)
  function speaking(){
@@ -139,8 +142,12 @@ export function session({root,t,s,seed,day,step=0,count=1,lead='',confirmed='',g
   const first=step===0&&day===1&&!practice
   const newHear=hearing&&!isOpen()
   if(!practice)document.documentElement.dataset.gaState=first&&newHear?'ready':'playing'
-  const taskLine=first&&s.example?'看清目的地，下一步去售票窗。':first&&!newHear?(t.pool.length===2?'去哪儿？点站牌或车票。':'Lea 最终要去哪里？选一张车票。'):t.goal
+  const propGoal=day===2&&hearing?'按 Lea 的要求装包，点上面的物品或下方的词。':
+   !combos.length?'':day===16?'按颜色和尺码选夹克。也可以在下方选两个词。':'按大小和毛色找小狗。也可以在下方选两个词。'
+  const taskLine=first&&s.example?'看清目的地，下一步去售票窗。':first&&!newHear?(t.pool.length===2?'去哪儿？点站牌或车票。':'Lea 最终要去哪里？选一张车票。'):(!practice&&!newHear&&propGoal)||t.goal
   const cue=(s.clue||coach||early&&(hearing||day===1&&talk))?hint():''
+  root.classList.toggle('sameBeat',drawn)
+  drawn=true
   root.innerHTML='<div class="person2"><canvas width="42" height="42"></canvas><span>'+esc(t.name)+'</span></div><div class="rideText">'+
   '<div class="rideMeta"><span>'+esc(t.kind==='job'?'换位 · '+t.name:t.name+' · '+stepTitle(t))+'</span>'+
     '<div class="roadDots" aria-label="第 '+(step+1)+' 步，共 '+count+' 步">'+Array.from({length:count},(_,j)=>'<i class="'+(j<=step?'on':'')+'"></i>').join('')+' '+(step+1)+'/'+count+'</div></div>'+
@@ -154,6 +161,11 @@ export function session({root,t,s,seed,day,step=0,count=1,lead='',confirmed='',g
    '</div><div class="rideFoot">'+
    (!s.example&&!s.compare&&!self?(!cue?tool('clue','给个技巧'):'')+(!newHear&&hearing&&canHear()?tool('split',s.split?'合起来':'拆开听','tiny split','aria-expanded="'+!!s.split+'"'):'')+(!talk&&!newHear?tool('example','看解法'):''):'')+
    (practice?tool('later','先放一放'):tool('pace','调难度')+tool('tools','随身笔记')+(day===1?tool('classic','完整赶车'):'') )+'</div></div>'
+  const shelf=combos.length&&find('.merch')
+  if(shelf){
+   shelf.dataset.matches=JSON.stringify(combos)
+   shelf.addEventListener('takeBoth',e=>act('match-'+e.detail))
+  }
   const input=find('input')
   if(input){
    input.oninput=()=>{
@@ -293,7 +305,7 @@ export function session({root,t,s,seed,day,step=0,count=1,lead='',confirmed='',g
   if(id==='same'&&s.compare)return complete(s.selfGuided===false?'oral':'oralHelp')
   if(id==='equal'&&s.example&&!wrongDestination(t,s.value))return complete('oralHelp')
   if(id==='another'){if(s.compare)s.seenModel=true;self='';s.compare=false;run++;stop();endMic();saveIt();draw();return}
-  if(id==='later')return complete('pass')
+  if(id==='later')return complete(self||s.compare||s.tries?'miss':'pass')
   if(id==='continue'&&s.example)return complete(s.tries?'miss':'model')
   if(id==='return'&&s.example&&s.tries<2){s.example=false;s.seenModel=true;markHelp();saveIt();draw();return}
   if(s.example)return
@@ -324,11 +336,15 @@ export function session({root,t,s,seed,day,step=0,count=1,lead='',confirmed='',g
    if(payment()+coins[n]>2000)return warn('今天口袋里只有 20 欧。')
    ;(s.cash??=[]).push(coins[n])
   }
+  else if(key==='match'&&combos[n]&&isOpen()){
+   const choice=combos[n]
+   s.picked=choice.every(w=>s.picked?.includes(w))?[]:choice.slice()
+  }
   else if(key==='pick'&&pick[n]){
    const v=pick[n];s.picked??=[]
    if(s.picked.includes(v))s.picked=s.picked.filter(w=>w!==v)
    else if(s.picked.length<t.answer.split('+').length)s.picked.push(v)
-   else return warn('位置满了，先点一下不需要的物品。')
+   else return warn('位置满了，再点一下就能取消选择。')
   }
   else if(key==='choose'&&pick[n]&&isOpen()){s.chosenIndex=n;return attempt(pick[n])}
   else if(id==='submit'){

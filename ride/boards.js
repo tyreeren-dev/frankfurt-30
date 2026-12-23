@@ -1,3 +1,5 @@
+import {shelfGeometry,paintShelf} from './counter.js'
+
 // Hanging station signs are another way to make the same decision as the
 // accessible tickets in the dialogue. Real painted bounds drive hit testing.
 const limit=(v,min,max)=>Math.max(min,Math.min(max,v))
@@ -16,6 +18,7 @@ export function signGeometry(width,height,zone,count){
  }))
 }
 export function stationBoards(street,canvas,ctx){
+ let shelf=false,pairs=[]
  let signs=[],over=-1,pressed=null,controls=[],ready=false,previous
  const locate=e=>{
   if(!signs.length)return -1
@@ -24,9 +27,12 @@ export function stationBoards(street,canvas,ctx){
   return signs.findIndex(({x,y,w,h})=>u>=x-2&&u<=x+w+2&&v>=y-2&&v<=y+h+4)
  }
  function refresh(){
-  const tickets=document.querySelector('#dock.ride .rTickets')
-  controls=tickets?[...tickets.querySelectorAll('button[data-sign]')]:[]
+  const tickets=document.querySelector('#dock.ride :is(.rTickets,.merch,.coinList)')
+  controls=tickets?[...tickets.querySelectorAll('button:is([data-sign],[data-object],[data-value])')]:[]
+  shelf=!!controls.length&&controls[0].dataset.sign===undefined
+  pairs=tickets?.dataset.matches?JSON.parse(tickets.dataset.matches):[]
   const active=!!controls.length
+  street.classList.toggle('twoRows',!!tickets&&controls.some(k=>k.dataset.object==='Siegburg'))
   if(previous!==tickets){
    pressed=null;over=-1;signs=[];previous=tickets
    street.classList.remove('bySign')
@@ -54,14 +60,23 @@ export function stationBoards(street,canvas,ctx){
   const {i,source,x,y}=pressed
   pressed=null
   if(i===locate(e)&&controls[i]===source&&source?.isConnected&&
-     Math.hypot(e.clientX-x,e.clientY-y)<19&&!document.querySelector('#panel').open)source.click()
+     Math.hypot(e.clientX-x,e.clientY-y)<19&&!document.querySelector('#panel').open){
+   if(pairs[i])previous.dispatchEvent(new CustomEvent('takeBoth',{detail:i}))
+   else source.click()
+  }
   return true
  }
  function paint(g,zone,now,reduced){
   if(!ready)return
-  signs=signGeometry(canvas.clientWidth,canvas.clientHeight,zone,controls.length)
+  const layout=shelf?shelfGeometry:signGeometry
+  signs=layout(canvas.clientWidth,canvas.clientHeight,zone,pairs.length||controls.length,g.day)
   ctx.save()
   ctx.setTransform(canvas.width/canvas.clientWidth,0,0,canvas.height/canvas.clientHeight,0,0)
+  if(shelf){
+   paintShelf(ctx,g,controls,signs,over,pressed,now,reduced,pairs)
+   ctx.restore()
+   return
+  }
   const box=(color,x,y,w,h)=>{ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
   const navy='#10273a'
   signs.forEach(({x,y,w,h},i)=>{
