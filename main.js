@@ -1,3 +1,5 @@
+import {connect} from './ride/app.js'
+import {born,setup,queue} from './ride/model.js'
 import {guided,warming,lessonCard,introduction,guidedPanel,coachCash} from './coach.js'
 import {home} from './home.js'
 import {$,esc,icon,button as b,ga,money,bars,modal,close,toast,norm,shuffle} from './ui.js'
@@ -12,6 +14,7 @@ window.__GA_READY__=false
 const locale=await fetch('./i18n/zh-CN.json').then(r=>r.json()).catch(()=>null)
 if(locale)document.title=locale.title+' · Frankfurt am Main'
 function instructions(){
+ if(g.road)return ride.open('instructions')
  stop();endMic()
  modal('在法兰克福的第一天', ['guide','goal','hearing','speaking','feedback','wait'].map((k,i)=>'<div class="card"><b>'+['走动','赶车','听力','口语','复习','时间'][i]+'</b><p>'+esc(locale?.[k])+'</p></div>').join('')+'<p class="hint">点标题或按 Esc 可以随时打开说明。点击背包可以布置自己的家。</p>')
 }
@@ -21,10 +24,36 @@ heading.tabIndex=0
 heading.className='helpTitle'
 heading.onclick=instructions
 heading.onkeydown=e=>{if(e.key==='Enter')instructions()}
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#panel').open){e.preventDefault();instructions()}})
+document.addEventListener('keydown',e=>{
+ if(e.repeat||e.isComposing)return
+ if($('#panel').open&&e.key==='Tab'){
+  const focus=[...$('#panel').querySelectorAll('button:not(:disabled),input:not(:disabled),textarea,select,summary,a[href],[tabindex="0"]')].filter(el=>el.getClientRects().length)
+  const first=focus[0],last=focus.at(-1)
+  if(first&&last){
+   const here=document.activeElement
+   if(e.shiftKey&&(here===first||!$('#panel').contains(here))){e.preventDefault();last.focus();return}
+   if(!e.shiftKey&&(here===last||!$('#panel').contains(here))){e.preventDefault();first.focus();return}
+  }
+ }
+ if(g.road&&!e.altKey&&!e.metaKey&&!e.ctrlKey){
+  const key=e.key.toLowerCase()
+  if($('#panel').open){
+   if(document.documentElement.dataset.gaState==='paused'&&(key==='escape'||key==='r')){
+    e.preventDefault()
+    $('#panel [data-ga-ui='+(key==='r'?'reset':'resume')+']')?.click()
+   }
+   return
+  }
+  if(key==='enter'&&document.activeElement===document.body&&document.documentElement.dataset.gaState==='ready'){e.preventDefault();$('#dock [data-ga-ui=start]')?.click();return}
+  if(key==='escape'&&g.done==='playing'){e.preventDefault();ride.open('pause');return}
+ }
+ if(e.key==='Escape'&&!$('#panel').open){e.preventDefault();instructions()}
+})
 let g=db.game,info,script=false,translation=false,error='',draft=g.draft||'',selfUrl='',attempted=false,explore=false,token=0
 const pad=n=>String(n).padStart(2,'0')
-const data=()=>g.day===1?station(g):lesson(g)
+const ride=connect({get:()=>g,render,next:startDay,begin:start})
+g=db.game=ride.initial(g)
+const data=()=>g.road?ride.digest(g):g.day===1?station(g):lesson(g)
 const navItems=locale?Object.entries(locale.nav):[['day','行程'],['book','手册'],['review','复习'],['file','模考'],['sound','声音'],['save','存档']]
 const micLabel=icon('mic')+'录音'
 const view=()=>script||db.mute
@@ -38,9 +67,22 @@ function currentTime(){
  return clockText(t)
 }
 function chrome(){
+ $('#chapter')?.remove()
+ if(g.road)$('#nav').insertAdjacentHTML('beforebegin',ride.chapter(g))
  $('#nav').innerHTML=navItems.map(([k,label])=>'<button title="'+(k==='sound'?(db.mute?'取消静音':'静音'):label)+'" aria-label="'+(k==='sound'?(db.mute?'取消静音':'静音'):label)+'" data-act="'+k+'">'+icon(k==='sound'&&db.mute?'mute':k)+(k==='sound'?'':'<span>'+label+'</span>')+'</button>').join('')
- $('#hud').innerHTML='<div class="tag"><b>TAG '+pad(g.day)+'</b><i></i><div>'+info.location+'<small>'+info.place+'</small></div></div><button class="cash" data-act="bag" aria-label="打开背包"><span class="clock">'+icon('sun')+currentTime()+'</span><i></i>'+icon('bag')+money(2000-(g.day===1&&g.step>=4?info.r.price:0)-(g.coffee?230:0)-(g.spent||0))+'</button>'
- $('#spots').innerHTML=g.done!=='playing'?'':g.day===1?(g.step===5?tracks.map((n,i)=>uiAction('track-'+n,'Gleis '+n,19+i*31,45)).join(''):uiAction('counter',icon('ticket')+' 售票窗',15,45,g.step===0)+uiAction('service',icon('info')+' 问讯',72,50,g.step===6)+uiAction('train',icon('train')+' 上车',91,43,g.step===8)):(info.spots||'')
+ if(g.road){
+ const n=queue(setup(db)).length
+ if(n)$('#nav [data-act=review]').insertAdjacentHTML('beforeend','<sup>'+n+'</sup>')
+ }else $('#nav').insertAdjacentHTML('afterbegin',b('r:road','新主线','roadSwitch'))
+ $('#hud').innerHTML='<div class="tag"><b>TAG '+pad(g.day)+'</b><i></i><div>'+info.location+'<small>'+info.place+'</small></div></div><button class="cash" data-act="bag" aria-label="打开背包"><span class="clock">'+icon('sun')+currentTime()+'</span><i></i>'+icon('bag')+money(2000-(!g.road&&g.day===1&&g.step>=4?info.r.price:0)-(g.coffee?230:0)-(g.spent||0))+'</button>'
+ if(g.road&&g.done==='playing'){
+  const day=$('#hud .tag b')
+  day.outerHTML='<button class="waitTime" data-ga-action="wait" title="在原地等一分钟 · 不影响练习" aria-label="等一分钟"><b>TAG '+pad(g.day)+'</b><span class="watchTime">'+currentTime()+'</span></button>'
+  $('#hud .cash .clock').remove()
+  $('#hud .cash i')?.remove()
+ }
+ if(g.road&&g.done==='playing')$('#hud .tag').insertAdjacentHTML('beforeend','<button type="button" class="pause2" data-act="r:pause" data-ga-ui="pause" aria-label="暂停练习" title="暂停练习 · Esc"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg></button>')
+ $('#spots').innerHTML=g.road?ride.points(g):g.done!=='playing'?'':g.day===1?(g.step===5?tracks.map((n,i)=>uiAction('track-'+n,'Gleis '+n,19+i*31,45)).join(''):uiAction('counter',icon('ticket')+' 售票窗',15,45,g.step===0)+uiAction('service',icon('info')+' 问讯',72,50,g.step===6)+uiAction('train',icon('train')+' 上车',91,43,g.step===8)):(info.spots||'')
 }
 function voice(){
  if(!info.de)return ''
@@ -74,9 +116,15 @@ function renderGuidance(d){
 function render(){
  const oldFocus=document.activeElement
  const refocus=oldFocus?.matches(':focus-visible')&&oldFocus.closest('#stage,#nav')
+ ride.destroy()
  info=data();document.documentElement.dataset.gaState=g.done==='playing'?'playing':'ended';g.scene=info.scene;g.person=info.person
  chrome()
  const n=info.length,won=g.done==='won',lost=g.done==='lost',d=$('#dock')
+ if(g.road){
+  ride.show(g)
+  if(refocus)($('#dock [data-ga-action]')||$('#dock button'))?.focus({preventScroll:true})
+  return
+ }
  let headline=won?(info.r?'你坐上了去 '+info.r.city+' 的车！Lea 会在车站入口等你。':info.end):lost?(g.timedOut?'列车开走了，下次留点时间给自己。':'站台不对，列车已经开走了。'):info.title
  const actions=won?b('home','布置新家','light')+b('daily','今日手册','light')+(g.day<30?b('nextDay','第 '+(g.day+1)+' 天 '+icon('next')):b('file','参加模考'))+b('retry','再玩一次','tiny'):lost?b('retry','重新出发')+b('review','复习失误','light'):voice()+(info.go?endButton(info.go):'')
  d.classList.toggle('guided',guided(g))
@@ -210,6 +258,7 @@ function practiceStep(id){
  return false
 }
 function act(id){
+ if(g.road)return ride.action(id)
  if(g.done!=='playing')return
  g.turn++
  if(guided(g)&&practiceStep(id))return
@@ -241,7 +290,14 @@ function act(id){
  }
  if(info.respond){error='';let r=info.respond(id,g);if(r===true)advance();else if(typeof r==='string')bad(r);else{let pos=$('#dock').scrollTop;render();$('#dock').scrollTop=pos;save()}}
 }
-function startDay(day,seed,resume=false){stop();close();db.runs??={};if(day!==g.day)db.runs[g.day]=g;g=db.game=(resume&&db.runs[day])||start(day,seed);delete db.runs[day];let restored=g.draft||'';transition();if(restored){draft=g.draft=restored;render();save()}window.scrollTo(0,0)}
+function startDay(day,seed,resume=false,modern=!!g.road){
+ if(!Number.isInteger(day)||day<1||day>30)return
+ stop();close()
+ g=db.game=ride.unpack(g,day,seed,resume,modern)
+ const restored=g.draft||''
+ endMic();draft=restored;script=translation=false;error='';selfUrl='';attempted=false;token++
+ render();save();window.scrollTo(0,0)
+}
 function msg(){
  const m=info.msg;modal('Lea · 08:00','<div class="row">'+(db.mute?'':b('listenMsg',icon('play')+'重听留言','sound'))+b('readMsg','查看原文','light')+'</div><div id="mp"></div>',stop)
  const read=()=>$('#mp').innerHTML='<div class="script">'+esc(m.de)+'<small>'+esc(m.zh)+'</small></div>'
@@ -252,6 +308,9 @@ function pocket(){
  modal('通勤包',b('home','我的家 · 布置与收藏')+'<h3>'+currentTime()+' · 今天的零用钱 · '+$('.cash').lastChild.textContent+'</h3>'+(g.day===1&&g.step>=4?'<div class="ticket">FRANKFURT HBF → '+info.r.city.toUpperCase()+'<br>Einzelfahrt · '+money(info.r.price)+'</div>':'')+(g.day===1?b('msg','Lea 的语音消息','light'):'')+'<h3>纪念章 · '+db.bag.length+' / 30</h3>'+(db.bag.map(w=>'<div class="ticket">'+esc(w)+'</div>').join('')||'完成今天的任务，收下第一枚纪念章。')+'<p class="hint">点地面或用左右方向键行走，点场景中的标记互动。黄色箭头标着你。游戏内的价格和时刻为虚构。</p>'+(g.day===1&&g.done==='playing'&&!guided(g)?b('wait5','在长椅等 5 分钟（可能误车）','tiny'):'')+b('restart','重玩今天','light'))
 }
 function interact(id,el){
+ if(id.startsWith('r:'))return ride.open(id.slice(2),el)
+ if(g.road&&['day','book','daily','review','file','bag','home','instructions'].includes(id))return ride.open(id,el)
+ if(g.road&&id==='save')ride.interrupt()
  if(id==='hard'||id==='easy'){
   g.coach=id==='easy'
   if(g.step)g.warm=4
@@ -320,14 +379,27 @@ function interact(id,el){
 }
 document.addEventListener('click',e=>{let el=e.target.closest('button');if(!el)return;let a=el.dataset.gaAction,id=el.dataset.act;if(a)act(a);else if(id)interact(id,el)})
 window.addEventListener('pagehide',()=>{stop();endMic();save()})
-window.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&document.activeElement===document.body&&!$('#panel').open&&g.day===1){e.preventDefault();act('wait')}})
+window.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&document.activeElement===document.body&&!$('#panel').open&&(g.day===1||g.road)){e.preventDefault();act('wait')}})
 silence(db.mute);render()
+if(g.road)save()
 world(()=>g,(x,y)=>{g.x=Math.max(innerWidth<=700?.225:.07,Math.min(innerWidth<=700?.785:.935,x));g.y=Math.max(.745,Math.min(.845,y))})
 window.__GA__={
- version:1,reset(seed){g=db.game=start(1,seed>>>0);close();transition()},state:()=>({...g,draft}),status:()=>g.done,
+ version:1,reset(seed){
+  const game=start(1,seed>>>0)
+  if(new URLSearchParams(location.search).has('seed')){
+   delete db.progress2
+   // Explicit non-saving replays use fixed game time for reproducible snapshots.
+   // Normal play (including the public tour) always uses the real review clock.
+   setup(db).replayClock=Date.UTC(2026,0,1,8,2)
+   db.done={};db.bag=[];db.runs={}
+  }
+  g=db.game=ride.forceClassic?game:born(game)
+  close();transition()
+ },state:()=>structuredClone({...g,draft}),status:()=>g.road&&g.done==='won'&&g.arrivalTier===0?'draw':g.done,
  legalActions:()=>g.done==='playing'?[...Array.from(document.querySelectorAll('#dock [data-ga-action]'),el=>({id:el.dataset.gaAction,label:el.textContent})),{id:'wait',idle:true,input:{kind:'key',key:'Space'}}]:[],
- step(a){act(typeof a==='string'?a:a.id)},progress:()=>{
+ step(a){if(!a)return false;act(typeof a==='string'?a:a.id);return true},progress:()=>{
  if(g.done==='won')return 1
+ if(g.road)return ride.progress()
  if(warming(g)&&g.step===0)return (g.warm||0)/4/info.length
  if(guided(g)&&info.answer)return (g.step+.9*(g.linked||0)/lessonCard(g,info).pieces.length)/info.length
  let partial=0
@@ -335,7 +407,12 @@ window.__GA__={
  if(info.price)partial=g.coins<=info.price?.9*g.coins/info.price:0
  return Math.max(0,(g.step+partial)/info.length)
  },
- snapshot:()=>structuredClone({g,draft}),restore(s){g=db.game=structuredClone(s.g);draft=s.draft;render()},
- actionTags(a){const id=typeof a==='string'?a:a.id;return g.day===1&&g.step===5&&id.startsWith('track-')?['K2:'+(+id.split('-')[1]===info.track?'follow':'violate')]:id==='submit'&&g.step===1&&g.day===1?['K1:'+((guided(g)?g.linked===3:info.accept(norm(draft)))?'follow':'violate')]:[]},phase:()=>warming(g)?'warm'+(g.warm||0):'d'+g.day+'s'+g.step
+ snapshot:()=>structuredClone({g,draft,progress2:db.progress2,done:db.done,bag:db.bag}),restore(s){
+  const data=structuredClone(s)
+  g=db.game=data.g;draft=data.draft
+  for(const k of ['progress2','done','bag'])if(data[k])db[k]=data[k]
+  render()
+ },
+ actionTags(a){const id=typeof a==='string'?a:a.id;if(g.road)return ride.tags(id);return g.day===1&&g.step===5&&id.startsWith('track-')?(+id.split('-')[1]===info.track?['K2:follow']:+id.split('-')[1]===info.old?['K2:violate']:[]):id==='submit'&&g.step===1&&g.day===1?['K1:'+((guided(g)?g.linked===3:info.accept(norm(draft)))?'follow':'violate')]:[]},phase:()=>warming(g)?'warm'+(g.warm||0):'d'+g.day+'s'+g.step
 }
 window.__GA_READY__=true

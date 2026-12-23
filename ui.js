@@ -1,3 +1,4 @@
+export {norm,shuffle} from './lingua.js'
 export const $=s=>document.querySelector(s)
 const paths={
  day:'M4 5h16v16H4z M4 10h16M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2',
@@ -19,7 +20,6 @@ const paths={
 }
 export const icon=k=>'<svg viewBox="0 0 24 24" fill="'+(k==='play'?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'
 export const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
-export const norm=t=>t.toLocaleLowerCase('de').replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9 ]/g,' ').replace(/ +/g,' ').trim()
 export const money=c=>(c/100).toFixed(2).replace('.',',')+' €'
 export const button=(id,label,cls='primary')=>'<button class="'+cls+'" data-act="'+id+'">'+label+'</button>'
 export const ga=(id,label,cls='primary')=>'<button data-ga-action="'+id+'" class="'+cls+'">'+label+'</button>'
@@ -29,6 +29,6 @@ export function toast(t){clearTimeout(timer);$('#toast').textContent=t;$('#toast
 export function modal(title,html,cb){clean?.();clean=cb;$('#panel h2').textContent=title;$('#inside').innerHTML=html;$('#panel').showModal();$('#panel').scrollTop=0}
 export function close(){$('#panel').close()}
 $('#close').onclick=close
-$('#panel').onclose=()=>{clean?.();clean=null}
+$('#panel').onclose=()=>{if(!$('#panel').open){clean?.();clean=null}}
 $('#panel').onclick=e=>{if(e.target===$('#panel')&&e.offsetX<0)close()}
-export function shuffle(a,seed){a=[...a];for(let i=a.length-1;i>0;i--){seed=(Math.imul(seed,1664525)+1013904223)>>>0;let j=seed%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+export const planButton=p=>p.minutes?'<button class="light" data-hub="plan">查看今日安排</button>':''

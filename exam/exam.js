@@ -1,3 +1,4 @@
+import {maxes,validField,rated,fromExam} from './after.js'
 import { papers, demo, directions, numberLine, testVoice } from './papers.js'
 export { examLines } from './papers.js'
 
@@ -9,9 +10,6 @@ const sum = a=>a.reduce((s,n)=>s+n,0)
 const count = a=>a.filter(n=>Number.isInteger(n)).length
 const part = i=>i<6?1:i<10?2:3
 const reps = i=>part(i)===2?1:2
-const tidy = s=>String(s??'').toLocaleLowerCase('de-DE').trim().replace(/[.,!?]+$/,'').replace(/\s+/g,' ')
-const validField = (p,r,i)=>p.form[3][i][1].split('|').map(tidy).includes(tidy(r.w[i]))
-const maxes = p=>[3,3,3,1,...p.s.map(x=>x.max)]
 const total = a=>Math.round(sum(a)*166/100)
 const words = s=>(s.match(/[\p{L}\p{N}]+(?:[-’'][\p{L}\p{N}]+)*/gu)||[]).length
 const title = ['听力','阅读','写作','口语']
@@ -21,6 +19,10 @@ const mode = r=>r.strict?'限时首考':r.reason||'自主练习'
 const wait = ms=>new Promise(resolve=>setTimeout(resolve,ms))
 const grades = ['未完成','部分','清楚完整']
 const pictos={
+  cup:'<path fill="#f5c06b" d="M11 11h33v13q-3 10-16 10T11 24ZM44 15h4q13 1 4 10l-9 1M5 35h53M21 7q-4-3 0-5M30 7q-4-3 0-5M37 7q-4-3 0-5"/>',
+  door:'<path d="M12 37V4h39v33M9 37h46"/><path fill="#d8b47e" d="M16 6l22 6v26l-22-3Z"/><circle cx="33" cy="24" r="1.6"/>',
+  umbrella:'<path fill="#75c6b2" d="M6 22a26 19 0 0 1 52 0q-6-5-13 0-6-5-13 0-7-5-13 0-6-5-13 0Z"/><path d="M19 21Q18 10 32 4q14 8 13 17M32 20v13c0 7-10 6-10 0M32 3V1"/>',
+  pen:'<path fill="#efba50" d="M7 35l5-11L46 3l7 10-35 21Z"/><path d="M12 24l6 10m20-26 7 9M27 9l8-5 3 4M9 32l2 3"/>',
   key:'<circle cx="18" cy="21" r="13"/><circle cx="14" cy="17" r="3"/><path d="M31 21H61M55 21v10M46 21v7"/>',
   window:'<path d="M4 35h56M9 35V5h46v30M32 5v30M9 17h46M18 10l-4 4M45 22l-7 7M51 23l-5 5"/>',
   table:'<path d="M7 25h50v-6L47 7H17L7 19h50M11 25v10m41-10v10M20 25v5m23-5v5"/>',
@@ -29,8 +31,20 @@ const pictos={
   bag:'<path fill="#ebbb85" d="M11 12h42l4 24H7Z"/><path d="M24 18V11a8 8 0 0 1 16 0v7"/>',
   phone:'<rect x="22" y="2" width="20" height="36" rx="4"/><path d="M30 6h4M31 34h2M23 30h18"/>'
 }
-function picture(key){
+export function picture(key){
   let body=pictos[key]
+  if(/^time[0-9]{4}$/.test(key)){
+    const h=Number(key.slice(4,6)),m=Number(key.slice(6,8))
+    body='<circle fill="white" cx="32" cy="20" r="18"/>'+
+     Array.from({length:12},(_,i)=>'<path stroke-width="1.3" d="M32 4v3" transform="rotate('+30*i+' 32 20)"/>').join('')+
+     '<path stroke="#173947" stroke-width="3" d="M32 20V11" transform="rotate('+((h%12)*30+m*.5)+' 32 20)"/>'+
+     '<path stroke="#ae392c" stroke-width="1.6" d="M32 20V7" transform="rotate('+(m*6)+' 32 20)"/><circle cx="32" cy="20" r="1"/>'
+  }
+  if(/^night[123]$/.test(key))body=Array.from({length:+key.at(-1)},(_,i)=>'<path fill="#ffd573" transform="translate('+(31-(+key.at(-1)-1)*10+i*20)+' 20)" d="M4 -9A10 10 0 1 0 8 7Q-5 6 4 -9Z"/>').join('')
+  if(key?.startsWith('sweater')){
+   const tint={sweaterRed:'#c34c42',sweaterBlue:'#4473a5',sweaterBlack:'#282d34'}[key]
+   body='<path fill="'+tint+'" d="M12 7L24 3Q32 14 40 3l12 4 9 19-10 5-7-14v19H20V17l-7 14-10-5Z"/><path stroke="#fdf2db" stroke-width="1.3" d="M23 32h18M26 9q6 5 12 0"/>'
+  }
   const color={red:'#c34c42',blue:'#4473a5',black:'#313235'}[key]
   if(color)body=pictos.bag.replace('#ebbb85',color)
   return body?'<svg viewBox="0 0 64 40" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+body+'</svg>':esc(key)
@@ -39,14 +53,12 @@ function picture(key){
 export function estimate(p,r){
   const marks=['h','r'].map(k=>p[k].filter((x,i)=>r[k][i]===x.key).length)
   const form=p.form[3].filter((_,i)=>validField(p,r,i)).length
-  const values=maxes(p).map((max,i)=>{
-    const val=r.g[i]
-    if(!(i<4?r.mail.trim():r.s[i-4]))return 0
-    return [0,max/2,max].includes(val)?val:0
-  })
+  const values=rated(p,r)
   marks.push(form+Math.round(sum(values.slice(0,4))),Math.round(sum(values.slice(4))))
-  const eligible=Boolean(r.strict && r.fresh && !r.reason && r.heard===15 && count(r.h) && count(r.r) &&
-    r.w.some(x=>x?.trim()) && r.mail.trim() && p.s.every((_,i)=>r.s[i]===true) && r.honest)
+  const eligible=Boolean(r.strict && r.fresh && !r.reason && r.heard===15 &&
+    ['h','r'].every(k=>p[k].every((x,i)=>Number.isInteger(r[k][i])&&r[k][i]>=0&&r[k][i]<x.opts.length)) &&
+    p.form[3].every((_,i)=>r.w[i]?.trim()) && r.mail.trim() && p.s.every((_,i)=>r.s[i]===true) &&
+    maxes(p).every((mx,i)=>[0,mx/2,mx].includes(r.g[i])) && r.honest===true)
   return {marks,score:total(marks),eligible}
 }
 export function streak(history){
@@ -75,7 +87,7 @@ const tip=(s)=>'<p class="exTip">'+s+'</p>'
 const tag=(s)=>'<span class="exTag">'+esc(s)+'</span>'
 const heading=(sub,main)=>'<div class="exSub">'+esc(sub)+'</div><h2>'+esc(main)+'</h2>'
 const quote=s=>'<div class="exQuote" lang="de">'+block(s)+'</div>'
-const transcript=x=>'<div lang="de" class="exText">'+x.sound.map(([s,v])=>'<p><b>'+(v?'B':'A')+'</b> '+esc(s)+'</p>').join('')+'</div>'
+const transcript=x=>'<div lang="de" class="exText">'+x.sound.map(([s,v])=>'<p><b>'+(v%2?'B':'A')+'</b> '+esc(s)+'</p>').join('')+'</div>'
 const detail=(label,content)=>'<details><summary>'+label+'</summary>'+content+'</details>'
 const blank=()=>({version:1,seen:[],history:[],last:{},run:null})
 const buttons=['A','B','C']
@@ -185,7 +197,7 @@ export function mountExam(root,api){
     const log=d.history.slice().reverse().map(x=>'<div class="exLog"><b>'+esc(x.id)+' 卷</b> <span>'+esc(x.date)+' · '+esc(x.mode)+'</span><b>'+esc(x.score??'—')+'</b> '+tag(x.eligible?(x.score>=75?'达标':'未达标'):'不计入')+'</div>').join('')
     return heading('START DEUTSCH 1   /   ERWACHSENE','成人 A1 模考室')+
       '<div class="exBanner"><div><small>个人目标 · 连续两套陌生卷达到 75 分</small><h3>'+(best>=2?'已达成自评目标':'还需连续达标 '+Math.max(0,2-now)+' 套')+'</h3>首考连续达标 '+now+' 套 · 最长 '+best+' 套</div><strong>'+now+'<small> / 2</small></strong></div>'+
-      tip('三套独立原创卷。限时首考只计有效新卷，估分含写作和口语自评。重练不增加或打断连续记录。新卷若中断、改练习、放弃或未达标，连续记录归零。')+
+      tip('共 '+papers.length+' 套独立原创卷。限时首考只计有效新卷，估分含写作和口语自评。重练不增加或打断连续记录。新卷若中断、改练习、放弃或未达标，连续记录归零。')+
       '<div class="exGrid">'+forms+'</div>'+
       (papers.filter(x=>!d.seen.includes(x.id)).length+now<2 && best<2?tip('当前未开启的试卷不足以达成连续目标。可复练错题，用未做过的官方样卷独立核验。'):'')+
       row(button('warm','先练两道听力 · 不消耗新卷')+button('test',busy?'正在试音…':'试听两种声音','',busy||api.muted()))+
@@ -290,7 +302,7 @@ export function mountExam(root,api){
   }
   function speaking(){
     const i=run.i, x=p.s[i], muted=api.muted()
-    const icon=x.icon?'<div class="exIcon" aria-label="'+esc(({key:'钥匙',window:'窗户',light:'灯',bread:'面包',bag:'包',phone:'手机'})[x.icon])+'" role="img">'+picture(x.icon)+'</div>':''
+    const icon=x.icon?'<div class="exIcon" aria-label="'+esc(({key:'钥匙',window:'窗户',light:'灯',bread:'面包',bag:'包',phone:'手机',cup:'一杯热饮',door:'门',umbrella:'雨伞',pen:'笔'})[x.icon])+'" role="img">'+picture(x.icon)+'</div>':''
     return heading('SPRECHEN  /  TEIL '+x.part+'  ·  '+(i+1)+' / 11',x.name)+
       paper('<div class="exCard" lang="de">'+icon+esc(x.card)+'</div>'+
         (showSub||muted?transcript(x):'')+
@@ -322,7 +334,7 @@ export function mountExam(root,api){
         p.s.map((x,i)=>rating(i+4,(i+1)+' · '+x.name,x.card,
           (x.icon?'<span class="exPic">'+picture(x.icon)+'</span>':'')+quote(x.sound.at(-1)[0])+
           (run.notes[i]?quote(run.notes[i]):'')+row((recordings.has(i)?button('listen:'+i,'回听自己','',api.muted()):'')+button('example:'+i,'再听题目','',api.muted()))+
-          detail('参考表达',quote(x.model)),run.s[i])).join(''))+
+          detail('参考表达',quote(x.model)+button('hearModel:'+i,'听参考回答','',api.muted())),run.s[i])).join(''))+
       (run.strict?'<label class="exAudit"><input type="checkbox" data-honest '+(run.honest?'checked':'')+'>我此前没看过该卷，全程独立听音作答，口试确实开口，并按实际表现评分。</label>':'')+
       '<p class="exWarn" data-errors></p>'+row(button('finish','保存估分并查看解析','exPrimary')+button('abandon','放弃作答'))
   }
@@ -351,6 +363,9 @@ export function mountExam(root,api){
           (k==='h'&&!api.muted()?transcript(x):'')+button('nextDrill',at+1<items.length?'下一题':'完成重做','exPrimary'):''))+
       button('exitDrill','返回解析')
   }
+  function recommendedCase(){
+    if(result&&api.practice)return fromExam(p,result,api.profile?.(),api.unit?.()||0,api.muted())
+  }
   function showResult(){
     const r=result
     const bad=(k,i)=>r[k][i]!==p[k][i].key
@@ -360,6 +375,10 @@ export function mountExam(root,api){
         (x.sound?row(button('replay:'+i,'重听','',api.muted()))+transcript(x):x.text?quote(x.text):'')+
         '<p>你的答案　'+esc(choice(x.opts,r[k][i]))+'</p>'+(missed?'<p><b>正确答案　'+esc(x.opts[x.key])+'</b></p>':'')+tip(esc(x.why)))
     }
+    const next=recommendedCase()
+    const follow=next?'<b>下次只练一项 · '+esc(next.detail)+'</b><p>'+esc(next.hint)+'</p>'+
+      row(button('bridge','换新题 · '+esc(next.title),'exPrimary'))+
+      tip('按本卷已作答的内容选一项。练习来自分项题库，不占整卷首考。离开前可先回听本次录音。'):''
     const lowest=r.marks.indexOf(Math.min(...r.marks))
     const weak=r.score===100?'所有部分都得到满分。可请同伴复核口语和短文，或换未见过的材料检验迁移。':[
       '先关上原文重听错题，把数字、时间和否定词写下来，再逐行对照。',
@@ -369,18 +388,18 @@ export function mountExam(root,api){
     ][lowest]
     return heading('AUSWERTUNG  /  '+p.id,'本次估分')+
       '<div class="exBanner"><div>'+tag(r.mode)+'<h3>'+(r.eligible?(r.score>=75?'达到个人分数线':'本次低于 75 分'):'不计入连续目标')+'</h3>连续达标 '+streak(d.history).now+' 套</div><strong>'+esc(r.score)+'<small> / 100</small></strong></div>'+
-      (r.eligible?'':tip('只有完整的新卷限时首考且确认实际口试和独立作答才能计入。'))+
+      (r.eligible?'':tip('限时首考要听完 15 题，听读、表格、短文全部作答，确认完成 11 次口试并独立作答，才记入个人连续目标。'))+
       '<div class="exTrip">'+r.marks.map((n,i)=>'<b>'+esc(n)+' / 15<small>'+title[i]+(i>=2?' · 含自评':'')+'</small></b>').join('')+'</div>'+
       tip('总分按四科原始分合计 × 1.66 后取整。自评结果不能代替正式考试。')+
-      paper('<b>下一次练习</b><p>'+weak+'</p>'+breakdown(r)+
-        row((missed().length?button('drill','重做 '+missed().length+' 道听读错题','exPrimary'):'')+button('back','返回模考室')))+
+      paper((follow||'<b>下一次练习</b><p>'+weak+'</p>')+breakdown(r)+
+        row((missed().length?button('drill','重做 '+missed().length+' 道听读错题',next?'':'exPrimary'):'')+button('back','返回模考室')))+
       ['h','r'].map((k,j)=>paper('<h3>'+title[j]+' · 错题优先</h3>'+p[k].map((x,i)=>({x,i})).sort((a,b)=>bad(k,b.i)-bad(k,a.i)).map(({x,i})=>explain(k,x,i)).join(''))).join('')+
       paper('<h3>写作</h3>'+quote(p.form[1])+compareForm(r)+quote(p.mail[0])+
         '<p>你的短文 · '+words(r.mail)+' 词</p>'+quote(r.mail||'—')+'<p>参考表达</p>'+quote(p.mail[2])+
         tip([...p.mail[3],'称呼与结尾'].map((t,i)=>t+' '+esc(r.g[i]||0)+' / '+maxes(p)[i]).join('　')))+
       paper('<h3>口语</h3>'+p.s.map((x,i)=>detail(esc((i+1)+' · '+x.name+'　'+(r.g[4+i]||0)+' / '+x.max),
         (x.icon?'<span class="exPic">'+picture(x.icon)+'</span>':'')+quote(x.card)+quote(x.sound.at(-1)[0])+
-        (r.notes[i]?quote(r.notes[i]):'')+tip('参考表达')+quote(x.model)+row(button('example:'+i,'重听题目','',api.muted())+
+        (r.notes[i]?quote(r.notes[i]):'')+tip('参考表达')+quote(x.model)+row(button('example:'+i,'重听题目','',api.muted())+button('hearModel:'+i,'听参考回答','',api.muted())+
         (recordings.has(i)?button('listen:'+i,'回听自己','',api.muted()):'')))).join(''))+
       button('back','返回模考室','exPrimary')
   }
@@ -563,7 +582,7 @@ export function mountExam(root,api){
     const entry={id:run.id,fresh:run.fresh,date,mode:abandon?'已放弃':mode(run),eligible:false}
     if(abandon){revoke();result=null}
     else{
-      Object.assign(entry,estimate(p,run))
+      Object.assign(entry,estimate(p,run),{finishedAt:Date.now()})
       result=d.last[run.id]=Object.assign(run,entry)
       if(run.fresh)d.first[run.id]=result
     }
@@ -616,6 +635,11 @@ export function mountExam(root,api){
     switch(action){
       case 'warm': cancel();chosen='warm';note='';render();break
       case 'warmPlay':playLoose(demo[i].sound);break
+      case 'bridge':{
+        const next=recommendedCase()
+        if(next&&!run){cancel();api.practice(next.id)}
+        break
+      }
       case 'back':cancel();revoke();result=chosen=null;note='';render();break
       case 'test':playLoose(testVoice,true);break
       case 'pick':cancel();note='';chosen=a;render();break
@@ -692,6 +716,7 @@ export function mountExam(root,api){
         for(const el of ctrl.parentElement.children)el.classList.toggle('exOn',el===ctrl)
         break
       case 'example':playLoose(p.s[i].sound);break
+      case 'hearModel':if(result||run?.stage==='grade')playLoose([[p.s[i].model,0]]);break
       case 'replay':playLoose(p.h[i].sound);break
       case 'listen':
         if(api.muted()||!recordings.has(i))return

@@ -1,9 +1,10 @@
 // Original practice forms. Keys use zero-based option indices. A single pipe
 // in a conversation signals a change of speaker. No learner data in the bank.
+import {reserve} from './reserve.js'
 const tf = ['Richtig', 'Falsch']
 const audio = (q, opts, key, why, script, first=0, pics='') => ({
   q, opts:opts ? opts.split('|') : tf, key, why,
-  sound:script.split('|').map((s,i)=>[s,(first+i)%2]), pics:pics ? pics.split('|') : []
+  sound:script.split('|').map((s,i)=>[s,2*Math.floor(first/2)+(first+i)%2]), pics:pics ? pics.split('|') : []
 })
 const note = (text,...claims) => claims.map(([q,key,why])=>({q,key,why,opts:tf,text}))
 const ad = (q,a,b,key,why) => ({q,key,why,opts:[a,b]})
@@ -24,7 +25,7 @@ const a = {
       '成人八欧，孩子半价四欧。问的是 zusammen，也就是合计。',
       'Zwei Karten für den Zoo, bitte. Eine für mich und eine für meinen Sohn.|Wie alt ist Ihr Sohn?|Sechs.|Dann zahlen Sie acht Euro und er nur die Hälfte, also vier. Das macht zwölf Euro.',1,'12 €|8 €|16 €'),
     audio('Wo ist Leos Schlüssel?', 'In der Tasche.|Am Fenster.|Auf dem Tisch.',2,
-      'einmal auf den Tisch schauen 是让他再检查桌面，结尾确认在报纸下。',
+      'schau mal auf den Tisch 是让他检查桌面，结尾确认在报纸下。',
       'Ich finde meinen Schlüssel nicht. In der Tasche ist er nicht.|Hast du schon am Fenster nachgesehen?|Ja. Nichts!|Dann schau mal auf den Tisch, unter die Zeitung.|Ach, da ist er ja. Danke!',1,'👜|window|table'),
     audio('Was möchte die Frau trinken?', 'Apfelsaft.|Tee.|Wasser.',0,
       '没有茶，她谢绝了水。stattdessen 表示改要另外一种饮料。',
@@ -283,7 +284,7 @@ const speaking = p => {
     max,name,card,model,icon,part:i<3?1:i<7?2:3,sound:[...before,[line,voice]]
   }))
 }
-export const papers=[a,b,c].map(p=>({...p,s:speaking(p)}))
+export const papers=[a,b,c,...reserve({audio,note,ad,sign})].map(p=>({...p,s:speaking(p)}))
 export const testVoice = [['Guten Tag. Hören Sie mich gut?',0],['Ja, ich höre Sie sehr gut.',1]]
 export const demo = [
   audio('Wohin geht die Frau?', 'Zum Arzt.|Zum Bäcker.|Zum Bahnhof.',1,'Sie kauft Brot beim Bäcker.',
@@ -298,5 +299,6 @@ export const directions = [
 ]
 export const numberLine = i=>'Nummer '+(i+1)+'.'
 const all=[...testVoice,...directions.map(x=>[x,0]),...demo.flatMap(x=>x.sound),...a.h.map((_,i)=>[numberLine(i),0]),
-  ...papers.flatMap(p=>[...p.h,...p.s].flatMap(item=>item.sound))]
+  ...papers.flatMap(p=>[...p.h,...p.s].flatMap(item=>item.sound)),
+  ...papers.flatMap(p=>p.s.map(item=>[item.model,0]))]
 export const examLines=[...new Map(all.map(line=>[JSON.stringify(line),line])).values()]

@@ -4,10 +4,12 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#122d38">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; worker-src 'self' blob:; img-src 'self' data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval' 'sha256-/9Yom37NFsDQoP2IJuNGn2Vi9r9atU7kpHiNAwy6pJg='; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; worker-src 'self' blob:; img-src 'self' data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-e8mevrEd06IEQN3VKX5IinKol04PC/88a989ImLAHSI=' 'wasm-unsafe-eval' 'sha256-/9Yom37NFsDQoP2IJuNGn2Vi9r9atU7kpHiNAwy6pJg='; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>在法兰克福生活的30天 · Frankfurt am Main</title>
-<link rel="icon" href="logo.svg"><link rel="stylesheet" href="style.css?v=4">
-<link rel="stylesheet" href="exam/exam.css"></head>
+<link rel="preload" href="art/bahnhof.png" as="image" fetchpriority="high">
+<link rel="icon" href="logo.svg"><link rel="stylesheet" href="style.css?v=6df308bc07a2">
+<link rel="stylesheet" href="exam/exam.css?v=207b430f9fbb">
+<link rel="stylesheet" href="ride/ride.css?v=c076a1473062"></head>
 <body>
 <div id="shell">
 <header><h1><img src="logo.svg" alt=""><span data-ga-copy="title">在法兰克福生活的<strong>30</strong>天</span></h1><nav id="nav"></nav></header>
@@ -17,5 +19,61 @@
 <section data-ga-feedback id="dock" aria-live="polite"></section></main>
 </div>
 <dialog id="panel"><div class="top"><h2></h2><button id="close" aria-label="关闭">×</button></div><div id="inside"></div></dialog>
-<script type="module" src="main.js?v=4"></script>
+<script type="importmap">{
+ "imports": {
+  "./coach.js": "./coach.js?v=c5b2ef089223",
+  "./course.js": "./course.js?v=de237753317e",
+  "./coverage.js": "./coverage.js?v=bbb9bd9256bd",
+  "./episodes.js": "./episodes.js?v=66bad19a8472",
+  "./furnishing.js": "./furnishing.js?v=1d5b1ed587c5",
+  "./home.js": "./home.js?v=9f4ce8ce3920",
+  "./journey.js": "./journey.js?v=8da8e414fa66",
+  "./lingua.js": "./lingua.js?v=73cf1f896177",
+  "./sound.js": "./sound.js?v=03b4aabac980",
+  "./station.js": "./station.js?v=c12ff0de98bd",
+  "./store.js": "./store.js?v=30c7e3007673",
+  "./study.js": "./study.js?v=25d19d8b7521",
+  "./ui.js": "./ui.js?v=e0f4775734a3",
+  "./voices.js": "./voices.js?v=95905ace86d8",
+  "./words.js": "./words.js?v=19315c51ac8e",
+  "./world.js": "./world.js?v=164812652f83",
+  "./exam/after.js": "./exam/after.js?v=e50a08742160",
+  "./exam/exam.js": "./exam/exam.js?v=0bcca7c8b8f0",
+  "./exam/papers.js": "./exam/papers.js?v=b8dbbc7653fa",
+  "./exam/reserve.js": "./exam/reserve.js?v=bf372a9f2070",
+  "./ride/app.js": "./ride/app.js?v=786f78a206e7",
+  "./ride/bench.js": "./ride/bench.js?v=0265485c5000",
+  "./ride/boards.js": "./ride/boards.js?v=6c1f60b1f82a",
+  "./ride/calls.js": "./ride/calls.js?v=a255458a34d3",
+  "./ride/catalog.js": "./ride/catalog.js?v=8dab742e2cb7",
+  "./ride/curriculum.js": "./ride/curriculum.js?v=82bc301c8e3e",
+  "./ride/daily.js": "./ride/daily.js?v=3b30e44c5d73",
+  "./ride/drills.js": "./ride/drills.js?v=b2be1fba7523",
+  "./ride/ear.js": "./ride/ear.js?v=84c6fb68d42b",
+  "./ride/exchange.js": "./ride/exchange.js?v=1dc873d406a5",
+  "./ride/extra.js": "./ride/extra.js?v=eae7c6dce9f9",
+  "./ride/hub.js": "./ride/hub.js?v=31c2633c57dd",
+  "./ride/jury.js": "./ride/jury.js?v=f0b72d0a318f",
+  "./ride/keypad.js": "./ride/keypad.js?v=2d3a63eb903d",
+  "./ride/lexicon.js": "./ride/lexicon.js?v=4226168afc48",
+  "./ride/listen.js": "./ride/listen.js?v=a1e723d5cfd6",
+  "./ride/lookup.js": "./ride/lookup.js?v=d1ff567d37f9",
+  "./ride/model.js": "./ride/model.js?v=a023eb797f35",
+  "./ride/neighbors.js": "./ride/neighbors.js?v=a08ec1bfd7a2",
+  "./ride/passport.js": "./ride/passport.js?v=6b6d76fa035e",
+  "./ride/patterns.js": "./ride/patterns.js?v=d9a5583ce76a",
+  "./ride/phone.js": "./ride/phone.js?v=105b0399c3ed",
+  "./ride/phonics.js": "./ride/phonics.js?v=decf77fa53fa",
+  "./ride/plan.js": "./ride/plan.js?v=20db3f23cda6",
+  "./ride/play.js": "./ride/play.js?v=583ee9aef2a5",
+  "./ride/railway.js": "./ride/railway.js?v=d658deadcf45",
+  "./ride/repair.js": "./ride/repair.js?v=46bd73364ea8",
+  "./ride/speechkit.js": "./ride/speechkit.js?v=7532c29858be",
+  "./ride/training.js": "./ride/training.js?v=f97171e8e0bf",
+  "./ride/transform.js": "./ride/transform.js?v=5239d8cf420b",
+  "./ride/usage.js": "./ride/usage.js?v=30c471197e95",
+  "./ride/voices.js": "./ride/voices.js?v=fa2e19dfb686"
+ }
+}</script>
+<script type="module" src="main.js?v=8f9c61ace77b"></script>
 </body></html>

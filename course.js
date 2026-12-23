@@ -5,14 +5,14 @@ import {speak,stop} from './sound.js'
 import {coverage} from './coverage.js'
 import {mountExam} from './exam/exam.js'
 const meaning=[
-['你好，你是谁？','你坐在哪里？'],['早上好！想要点什么？','带走还是在这里吃？'],['你今天去购物吗？','需要一个袋子吗？'],['我是 Keller 女士。您好！','您明天可以来。'],['欢迎！您有什么问题吗？','两间房，您喜欢吗？'],['我要做什么？','桌子往哪放？'],['你好，你也住在这儿吗？','你喜欢蛋糕吗？'],['您好！能帮您做什么？','您带护照了吗？'],['您想寄什么？','包裹有多重？'],['您好，有什么能为您效劳的？','能告诉我您的号码吗？'],['您在找什么吗？','您看到博物馆了吗？'],['早上好，Sommer 诊所。','疼多久了？'],['您需要什么？','还要个袋子吗？'],['您有预约吗？','一起还是分开付？'],['我能帮您吗？','这件夹克合身吗？'],['有空吗？','能开一下窗吗？'],['我可以为您做什么？','那谁做您的工作呢？'],['您想学哪门语言？','您觉得这课怎么样？'],['您好，您在找谁？','明天谁来接他？'],['我的狗不见了！','这是我的狗吗？'],['今天去跑步吗？','你明天还来吗？'],['你能来真好！','你还要一块蛋糕吗？'],['买两张电影票吗？','你想坐哪里？'],['发生了什么事？','这是您的包吗？'],['我们今天去科隆。','行李箱带了吗？'],['晚上好！预订了吗？','还需要什么吗？'],['我能做点什么吗？','旅行怎么样？'],['请介绍一下自己。','您会哪些语言？'],['今晚干什么？','你现在喜欢法兰克福吗？']]
+['你好，你是谁？','你坐在哪里？'],['早上好！想要点什么？','带走还是在这里吃？'],['你今天去购物吗？','需要一个袋子吗？'],['我是 Keller 女士。您好！','您明天可以来。'],['欢迎！您有什么问题吗？','两间房，您喜欢吗？'],['我要做什么？','桌子往哪放？'],['你好，你也住在这儿吗？','你喜欢蛋糕吗？'],['您好！能帮您做什么？','您带护照了吗？'],['您想寄什么？','包裹有多重？'],['您好，有什么能为您效劳的？','能告诉我您的号码吗？'],['您在找什么吗？','您看到博物馆了吗？'],['早上好，Sommer 诊所。','疼多久了？'],['您需要什么？','还要个袋子吗？'],['您好，需要帮忙吗？','一起还是分开付？'],['我能帮您吗？','这件夹克合身吗？'],['有空吗？','能开一下窗吗？'],['我可以为您做什么？','那谁做您的工作呢？'],['您想学哪门语言？','您觉得这课怎么样？'],['您好，您在找谁？','明天谁来接他？'],['我的狗不见了！','这是我的狗吗？'],['今天去跑步吗？','你明天还来吗？'],['你能来真好！','你还要一块蛋糕吗？'],['买两张电影票吗？','你想坐哪里？'],['发生了什么事？','这是您的包吗？'],['我们今天去科隆。','行李箱带了吗？'],['晚上好！预订了吗？','还需要什么吗？'],['我能做点什么吗？','旅行怎么样？'],['请介绍一下自己。','您会哪些语言？'],['今晚干什么？','你现在喜欢法兰克福吗？']]
 const node=(id,label,x,y,yes)=>'<button data-act="'+id+'" class="'+(yes?'active':'')+'" style="left:'+x+'%;top:'+y+'%">'+label+'</button>'
 const fmt=n=>String(n).padStart(2,'0')
 function objective(g,z){
  const ix=g.seed%2,ans=z.targets[ix],de=z.lines[ix]
  const {tip,task:title}=z
  const key=ans[0],value=ans.slice(1)
- const core={de,title,tip,x:.53,v:z.v,who:z.who,tag:z.title+' · 听指令行动',zh:'要点　'+ans.replace(/^[>#@]/,'').replaceAll('+',' → ')}
+ const core={de,title,tip,x:.53,v:z.v,who:z.who,tag:z.title+' · 听指令行动',zh:'要点　'+ans.replace(/^[>#@]/,'').replaceAll('+',ans.includes('↑')?' · ':' → ')}
  if(key==='€')return {...core,type:'pay',price:+value,zh:'共 '+money(+value)+'。',tip:'先拿整欧元，再补欧分。100 Cent 是 1 Euro。'}
  const confirm=ga('check',key==='@'?'设定提醒':key==='#'?'确认号码':key==='>'?'走完了':'核对清单')
  const clear=ga('reset','重来','tiny')
@@ -59,7 +59,10 @@ export function exam(){
  let dispose
  modal('Start Deutsch 1 · 成人模拟考','',()=>{dispose?.();stop();$('#panel').classList.remove('full')})
  $('#panel').classList.add('full')
- dispose=mountExam($('#inside'),{get:()=>db.exam,save:p=>{db.exam=p;save()},speak,stop,muted:()=>db.mute,close})
+ dispose=mountExam($('#inside'),{get:()=>db.exam,save:p=>{db.exam=p;save()},speak,stop,muted:()=>db.mute,close,
+  profile:()=>db.progress2,unit:()=>Math.floor((db.game.day-1)/5),
+  practice:db.game.road?id=>document.dispatchEvent(new CustomEvent('rideopen',{detail:id})):null
+ })
 }
 export function extra(id,el,g,info,advance,render){
  if(id==='talkNpc'){if(!g.step)return advance();if(info.de&&!db.mute)speak(info.de,info.v);else toast(info.de||info.title)}

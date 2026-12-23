@@ -2,7 +2,8 @@ import {modal,toast,button,$,esc} from './ui.js'
 const key='frankfurt-life-v1'
 const random=()=>Math.floor(Math.random()*1e8)
 export const start=(day=1,seed=random())=>({day,seed,step:0,x:.436,y:.805,done:'playing',turn:0,coins:0,errors:0,assists:0,heard:0,scene:0})
-const fresh=()=>({version:1,mute:false,game:start(),done:{},mistakes:[],learn:{},exam:null,bag:[],stamps:{}})
+// Start with the shortest place name. Subsequent trips use different routes.
+const fresh=()=>({version:1,mute:false,game:start(1,36),done:{},mistakes:[],learn:{},exam:null,bag:[],stamps:{}})
 export let db=fresh()
 let transient=new URLSearchParams(location.search).has('seed'),failed=false,revision=0
 try{const p=JSON.parse(localStorage.getItem(key));if(p?.version===1&&!transient){db={...db,...p};revision=p.revision||0}}catch{failed=true}
@@ -25,7 +26,7 @@ async function derive(pw,salt){
  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:350000},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
 }
 export function settings(){
- modal('本机存档与迁移','<h3>'+(failed?'未能保存':transient?'试玩模式 · 不写入正式进度':'自动存档已开启')+'</h3><p>第 '+db.game.day+' 天 · '+Object.keys(db.done).length+' 枚纪念章 · '+db.mistakes.length+' 条复习记录</p><p class="hint">进度保存在当前浏览器。录音仅在本次练习中回放，离开后丢弃。没有登录、统计或学习记录上传。清理浏览器数据或使用隐私窗口可能丢失进度。</p><hr><h3>在另一台设备继续</h3><p>设一个至少 8 位的迁移口令，导出加密文件。在另一台设备打开本站，输入同一口令后导入。请自己保管口令和文件。</p><input class="field wide" type="password" id="pass" autocomplete="off" placeholder="迁移口令（不保存）"><div class="row task">'+button('export','导出存档')+button('import','导入存档','light')+'</div><input hidden type="file" id="in" accept=".ff30"><div id="importInfo" role="status"></div><hr><p class="hint">这是原创备考游戏。时刻、人物、金额均为剧情设定。听力用预先合成的德语音频，缺少时尝试本机德语语音。仅在你点录音时请求麦克风。建议使用耳机。</p>')
+ modal('本机存档与迁移','<h3>'+(failed?'未能保存':transient?'试玩模式 · 不写入正式进度':'自动存档已开启')+'</h3><p>第 '+db.game.day+' 天 · '+Object.keys(db.done).length+' 枚纪念章 · '+Object.keys(db.progress2?.skills||{}).length+' 个新主线目标 · '+Object.keys(db.progress2?.lab?.history||{}).length+' 项考场练习 · '+db.mistakes.length+' 条原版错题</p><p class="hint">进度保存在当前浏览器。录音仅在本次练习中回放，离开后丢弃。没有登录、统计或学习记录上传。清理浏览器数据或使用隐私窗口可能丢失进度。</p><hr><h3>在另一台设备继续</h3><p>设一个至少 8 位的迁移口令，导出加密文件。在另一台设备打开本站，输入同一口令后导入。请自己保管口令和文件。</p><input class="field wide" type="password" id="pass" autocomplete="off" placeholder="迁移口令（不保存）"><div class="row task">'+button('export','导出存档')+button('import','导入存档','light')+'</div><input hidden type="file" id="in" accept=".ff30"><div id="importInfo" role="status"></div><hr><p class="hint">这是原创备考游戏。时刻、人物、金额均为剧情设定。听力用预先合成的德语音频，缺少时尝试本机德语语音。仅在你点录音时请求麦克风。建议使用耳机。</p>')
  const info=$('#importInfo'),input=$('#in'),pass=$('#pass')
  const msg=t=>info.textContent=t
  $('[data-act=export]').onclick=async()=>{

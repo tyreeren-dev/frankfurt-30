@@ -4,7 +4,7 @@ import {nums} from './station.js'
 const names = { Mainz:'美因茨', Hanau:'哈瑙', Wiesbaden:'威斯巴登' }
 const minutes = {16:'sechzehn',24:'vierundzwanzig',32:'zweiunddreißig'}
 const change = [500,200,100,50,20,10]
-export const guided = g => g.day===1 && g.done==='playing' && g.coach!==false
+export const guided = g => !g.road && g.day===1 && g.done==='playing' && g.coach!==false
 export const warming = g => guided(g) && (g.warm??(g.step?4:0))<4
 
 export function lessonCard(g,info){
